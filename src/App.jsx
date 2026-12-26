@@ -13,6 +13,7 @@ import { db, EVENT_ID, isFirebaseConfigured } from "./firebase";
 import {
   TIME_SLOTS,
   computeScheduleState,
+  formatSlotLabel,
   getDefaultRange,
 } from "./utils/scheduleLogic";
 import SummaryCard from "./components/SummaryCard";
@@ -22,7 +23,6 @@ import GuestTable from "./components/GuestTable";
 import HostPanel from "./components/HostPanel";
 import PhotoCard from "./components/PhotoCard";
 
-const LOCAL_ID_KEY = `outing_rsvp_id_${EVENT_ID}`;
 const genId = () =>
   crypto?.randomUUID
     ? crypto.randomUUID()
@@ -36,6 +36,7 @@ export default function App() {
 
   const initialRange = useMemo(() => getDefaultRange(), []);
   const [event, setEvent] = useState({
+    isActive: true,
     title: "Weekend Group Outing",
     defaultDate: initialRange.dateRangeStart,
     dateRangeStart: initialRange.dateRangeStart,
@@ -45,16 +46,24 @@ export default function App() {
     lockedDate: null,
     lockedTimeSlot: null,
     conflictResolvedAt: null,
+    imageUrl: "",
   });
   const [rsvps, setRsvps] = useState([]);
   const [history, setHistory] = useState([]);
-  const [editingId, setEditingId] = useState(
-    () => localStorage.getItem(LOCAL_ID_KEY) || null
-  );
+  // Always start in New Guest mode when opening the link
+  const [editingId, setEditingId] = useState(null);
   const [saving, setSaving] = useState(false);
   const [hostBusy, setHostBusy] = useState(false);
   const [copied, setCopied] = useState(false);
   const [statusError, setStatusError] = useState("");
+
+  // New Outing creation form (shown when there are no active outings)
+  const [showNewOutingForm, setShowNewOutingForm] = useState(false);
+  const [newTitle, setNewTitle] = useState("");
+  const [newStart, setNewStart] = useState(initialRange.dateRangeStart);
+  const [newEnd, setNewEnd] = useState(initialRange.dateRangeEnd);
+  const [newIncludeTime, setNewIncludeTime] = useState(true);
+  const [newDefaultSlot, setNewDefaultSlot] = useState(TIME_SLOTS[2]);
 
   useEffect(() => {
     if (!isFirebaseConfigured || !db) return;
@@ -68,6 +77,7 @@ export default function App() {
           setDoc(
             eventRef,
             {
+              isActive: true,
               title: "Weekend Group Outing",
               defaultDate: initialRange.dateRangeStart,
               dateRangeStart: initialRange.dateRangeStart,
@@ -77,6 +87,7 @@ export default function App() {
               lockedDate: null,
               lockedTimeSlot: null,
               conflictResolvedAt: null,
+              imageUrl: "",
               updatedAt: serverTimestamp(),
             },
             { merge: true }
@@ -108,6 +119,7 @@ export default function App() {
     };
   }, [initialRange]);
 
+  const isActive = event.isActive !== false;
   const schedule = useMemo(() => computeScheduleState(event, rsvps), [event, rsvps]);
   const editingRsvp = useMemo(
     () => rsvps.find((r) => r.id === editingId) || null,
@@ -115,7 +127,7 @@ export default function App() {
   );
 
   const handleSubmitRsvp = async (payload) => {
-    if (!db) return;
+    if (!db) return false;
     setSaving(true);
     setStatusError("");
     try {
@@ -128,12 +140,27 @@ export default function App() {
         note: payload.note,
         updatedAt: serverTimestamp(),
       });
-      localStorage.setItem(LOCAL_ID_KEY, id);
       setEditingId(id);
+      return true;
+    } catch (e) {
+      setStatusError(e.message);
+      return false;
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDeleteGuest = async (guestId) => {
+    if (!db) return;
+    setHostBusy(true);
+    setStatusError("");
+    try {
+      await deleteDoc(doc(db, "events", EVENT_ID, "rsvps", guestId));
+      if (editingId === guestId) setEditingId(null);
     } catch (e) {
       setStatusError(e.message);
     } finally {
-      setSaving(false);
+      setHostBusy(false);
     }
   };
 
@@ -154,7 +181,7 @@ export default function App() {
     }
   };
 
-  const handleArchiveAndNew = async ({ title, dateRangeStart, dateRangeEnd, includeTime }) => {
+  const handleArchiveOuting = async () => {
     if (!db) return;
     setHostBusy(true);
     setStatusError("");
@@ -169,11 +196,14 @@ export default function App() {
       }));
 
       await setDoc(doc(db, "events", EVENT_ID, "history", archiveId), {
-        title: event.title || "Group Outing",
+        title: event.title || "Untitled Outing",
         dateRangeStart: event.dateRangeStart || "",
         dateRangeEnd: event.dateRangeEnd || "",
         finalDate: schedule.activeDate || "",
         finalTimeSlot: schedule.includeTime ? schedule.activeSlot || "" : "",
+        imageUrl: event.imageUrl || "",
+        actualDate: "",
+        outingNote: "",
         counts: schedule.counts,
         rsvps: snapshotRsvps,
         archivedAt: serverTimestamp(),
@@ -186,11 +216,9 @@ export default function App() {
       await setDoc(
         doc(db, "events", EVENT_ID),
         {
-          title,
-          dateRangeStart,
-          dateRangeEnd,
-          defaultDate: dateRangeStart,
-          includeTime,
+          isActive: false,
+          title: "",
+          imageUrl: "",
           lockedDate: null,
           lockedTimeSlot: null,
           conflictResolvedAt: null,
@@ -199,10 +227,64 @@ export default function App() {
         { merge: true }
       );
 
-      localStorage.removeItem(LOCAL_ID_KEY);
       setEditingId(null);
+      setShowNewOutingForm(false);
     } catch (e) {
       setStatusError(e.message);
+    } finally {
+      setHostBusy(false);
+    }
+  };
+
+  const handleCreateNewOuting = async (e) => {
+    e.preventDefault();
+    if (!db) return;
+    const safeEnd = newEnd && newStart && newEnd < newStart ? newStart : newEnd;
+    setHostBusy(true);
+    setStatusError("");
+    try {
+      await setDoc(
+        doc(db, "events", EVENT_ID),
+        {
+          isActive: true,
+          title: newTitle.trim() || "New Outing",
+          dateRangeStart: newStart,
+          dateRangeEnd: safeEnd,
+          defaultDate: newStart,
+          includeTime: newIncludeTime,
+          defaultTimeSlot: newDefaultSlot,
+          imageUrl: "",
+          lockedDate: null,
+          lockedTimeSlot: null,
+          conflictResolvedAt: null,
+          updatedAt: serverTimestamp(),
+        },
+        { merge: true }
+      );
+      setNewTitle("");
+      setShowNewOutingForm(false);
+      setEditingId(null);
+    } catch (err) {
+      setStatusError(err.message);
+    } finally {
+      setHostBusy(false);
+    }
+  };
+
+  const handleUpdateHistoryRecord = async (historyId, { actualDate, outingNote }) => {
+    if (!db) return false;
+    setHostBusy(true);
+    setStatusError("");
+    try {
+      await setDoc(
+        doc(db, "events", EVENT_ID, "history", historyId),
+        { actualDate, outingNote, recordUpdatedAt: serverTimestamp() },
+        { merge: true }
+      );
+      return true;
+    } catch (e) {
+      setStatusError(e.message);
+      return false;
     } finally {
       setHostBusy(false);
     }
@@ -219,6 +301,144 @@ export default function App() {
     );
   }
 
+  if (!isActive) {
+    return (
+      <main className="app-shell app-shell-empty">
+        {statusError && (
+          <div className="card conflict-banner">
+            <strong>Connection Notice:</strong> {statusError}
+          </div>
+        )}
+
+        <section className="card empty-outing-card">
+          <h1 className="empty-outing-title">There are no outings at the moment.</h1>
+          <p className="hint">
+            {isHost
+              ? "The previous outing is saved in your archive below."
+              : "Check back later when the next outing is posted!"}
+          </p>
+
+          {isHost && !showNewOutingForm && (
+            <button
+              type="button"
+              className="btn btn-primary btn-lg"
+              onClick={() => {
+                const def = getDefaultRange();
+                setNewStart(def.dateRangeStart);
+                setNewEnd(def.dateRangeEnd);
+                setShowNewOutingForm(true);
+              }}
+            >
+              + Make New Outing
+            </button>
+          )}
+
+          {isHost && showNewOutingForm && (
+            <form className="host-form new-outing-form" onSubmit={handleCreateNewOuting}>
+              <div className="field">
+                <label htmlFor="create-title">Outing Title</label>
+                <input
+                  id="create-title"
+                  type="text"
+                  placeholder="e.g., KCT, Dinner Run, Movie Night"
+                  value={newTitle}
+                  onChange={(e) => setNewTitle(e.target.value)}
+                  maxLength={60}
+                  required
+                />
+              </div>
+
+              <div className="host-row">
+                <div className="field">
+                  <label htmlFor="create-start">Start Date</label>
+                  <input
+                    id="create-start"
+                    type="date"
+                    value={newStart}
+                    onChange={(e) => setNewStart(e.target.value)}
+                    required
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor="create-end">End Date</label>
+                  <input
+                    id="create-end"
+                    type="date"
+                    min={newStart || undefined}
+                    value={newEnd}
+                    onChange={(e) => setNewEnd(e.target.value)}
+                    required
+                  />
+                </div>
+              </div>
+
+              <div className="toggle-row">
+                <div>
+                  <div className="toggle-title">Include Time Slots</div>
+                  <div className="hint">Turn off if you only need days</div>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={newIncludeTime}
+                  onClick={() => setNewIncludeTime((v) => !v)}
+                  className={`switch ${newIncludeTime ? "switch-on" : ""}`}
+                >
+                  <span className="switch-knob" />
+                </button>
+              </div>
+
+              {newIncludeTime && (
+                <div className="field">
+                  <label htmlFor="create-slot">Default Time Slot</label>
+                  <select
+                    id="create-slot"
+                    value={newDefaultSlot}
+                    onChange={(e) => setNewDefaultSlot(e.target.value)}
+                  >
+                    {TIME_SLOTS.map((s) => (
+                      <option key={s} value={s}>
+                        {formatSlotLabel(s)}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              <div className="host-actions">
+                <button type="submit" className="btn btn-primary" disabled={hostBusy}>
+                  Create Outing
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-ghost"
+                  onClick={() => setShowNewOutingForm(false)}
+                >
+                  Cancel
+                </button>
+              </div>
+            </form>
+          )}
+        </section>
+
+        {isHost && (
+          <HostPanel
+            event={event}
+            schedule={schedule}
+            history={history}
+            isActive={false}
+            busy={hostBusy}
+            onSaveSettings={updateEventDoc}
+            onUnlockSchedule={() =>
+              updateEventDoc({ lockedDate: null, lockedTimeSlot: null })
+            }
+            onUpdateHistoryRecord={handleUpdateHistoryRecord}
+          />
+        )}
+      </main>
+    );
+  }
+
   return (
     <main className="app-shell">
       <div className="col-left">
@@ -230,7 +450,10 @@ export default function App() {
         <SummaryCard
           event={event}
           schedule={schedule}
+          isHost={isHost}
+          busy={hostBusy}
           copied={copied}
+          onArchiveOuting={handleArchiveOuting}
           onCopyLink={async () => {
             try {
               const guestUrl = `${window.location.origin}${window.location.pathname}`;
@@ -258,20 +481,24 @@ export default function App() {
         <GuestTable
           rsvps={rsvps}
           schedule={schedule}
+          isHost={isHost}
+          busy={hostBusy}
           editingId={editingId}
           onEditGuest={(g) => setEditingId(g.id)}
+          onDeleteGuest={handleDeleteGuest}
         />
         {isHost && (
           <HostPanel
             event={event}
             schedule={schedule}
             history={history}
+            isActive={true}
             busy={hostBusy}
             onSaveSettings={updateEventDoc}
             onUnlockSchedule={() =>
               updateEventDoc({ lockedDate: null, lockedTimeSlot: null })
             }
-            onArchiveAndNew={handleArchiveAndNew}
+            onUpdateHistoryRecord={handleUpdateHistoryRecord}
           />
         )}
         <PhotoCard

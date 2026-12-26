@@ -748,3 +748,234 @@ select:focus {
 @media (max-width: 480px) {
   .host-row { grid-template-columns: 1fr; }
 }
+
+/* Summary X button & archive confirm */
+.summary-title-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.summary-x-btn {
+  flex-shrink: 0;
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  border: 2px solid var(--border-strong);
+  background: var(--surface-elevated);
+  color: var(--danger);
+  font-size: 1rem;
+  font-weight: 800;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.1s ease, border-color 0.15s ease;
+}
+
+.summary-x-btn:hover:not(:disabled) {
+  border-color: var(--danger);
+  background: var(--danger-soft);
+}
+
+.archive-confirm-bar {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 2px solid var(--danger);
+  background: var(--danger-soft);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.9rem;
+}
+
+.archive-confirm-actions {
+  display: flex;
+  gap: 8px;
+}
+
+/* Empty outings state */
+.app-shell-empty {
+  display: flex !important;
+  flex-direction: column;
+  max-width: 720px !important;
+}
+
+.empty-outing-card {
+  text-align: center;
+  padding: 36px 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+.empty-outing-title {
+  margin: 0;
+  font-size: 1.5rem;
+}
+
+.btn-lg {
+  font-size: 1.1rem;
+  padding: 14px 28px;
+}
+
+.new-outing-form {
+  width: 100%;
+  text-align: left;
+}
+
+/* Prominent "+ Make a New Guest" & big centered Editing header */
+.rsvp-new-guest-btn {
+  font-size: 1.05rem;
+  padding: 13px 18px;
+  margin-bottom: 14px;
+}
+
+.rsvp-mode-banner {
+  text-align: center;
+  padding: 12px 14px;
+  margin-bottom: 16px;
+  border-radius: 16px;
+  border: 2px solid var(--border);
+  background: var(--surface-elevated);
+}
+
+.rsvp-mode-editing {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.rsvp-mode-sub {
+  display: block;
+  font-size: 0.78rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--accent);
+  margin-bottom: 2px;
+}
+
+.rsvp-mode-title {
+  margin: 0;
+  font-size: 1.65rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.form-saved {
+  margin: 0;
+  font-size: 0.88rem;
+  font-weight: 800;
+  color: var(--yes);
+  text-align: center;
+}
+
+/* Host delete guest button */
+.guest-delete-cell {
+  white-space: nowrap;
+  text-align: right !important;
+}
+
+.guest-delete-wrap {
+  display: flex;
+  gap: 4px;
+  justify-content: flex-end;
+}
+
+.guest-delete-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  border: 1.5px solid var(--border-strong);
+  background: transparent;
+  color: var(--danger);
+  font-size: 0.82rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.guest-delete-btn:hover:not(:disabled) {
+  border-color: var(--danger);
+  background: var(--danger-soft);
+}
+
+/* Clickable history archive & View Mode */
+.host-settings-inner {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: none;
+}
+
+.history-item-btn {
+  width: 100%;
+  text-align: left;
+  color: var(--text);
+  font-family: inherit;
+  cursor: pointer;
+  transition: border-color 0.15s ease, transform 0.1s ease;
+}
+
+.history-item-btn:hover {
+  border-color: var(--accent);
+}
+
+.history-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  align-items: flex-start;
+}
+
+.history-detail > * {
+  width: 100%;
+}
+
+.history-detail > button {
+  width: auto;
+}
+
+.history-detail-head h3 {
+  margin: 0 0 4px;
+  font-family: "Fredoka", sans-serif;
+  font-size: 1.3rem;
+}
+
+.history-photo {
+  display: block;
+  width: 100%;
+  max-height: 260px;
+  object-fit: cover;
+}
+
+.history-record-box {
+  padding: 14px;
+  border-radius: 14px;
+  background: var(--surface-elevated);
+  border: 2px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.history-textarea {
+  width: 100%;
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  padding: 10px 14px;
+  border-radius: 14px;
+  border: 2px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  resize: vertical;
+  outline: none;
+}
+
+.history-textarea:focus {
+  border-color: var(--accent);
+}

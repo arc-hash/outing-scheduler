@@ -1,11 +1,16 @@
-import React from "react";
-import { formatDisplayDate, formatSlotLabel } from "../utils/scheduleLogic";
+import React, { useState } from "react";
+import { formatSlotLabel, formatWeekdayList } from "../utils/scheduleLogic";
 
-export default function GuestTable({ rsvps, schedule, editingId, onEditGuest }) {
-  const { includeTime } = schedule;
-  const conflictMap = new Map(
-    schedule.conflictingGuests.map((g) => [g.id, g.reason])
-  );
+export default function GuestTable({
+  rsvps,
+  schedule,
+  isHost,
+  busy,
+  editingId,
+  onEditGuest,
+  onDeleteGuest,
+}) {
+  const [confirmDeleteId, setConfirmDeleteId] = useState(null);
 
   return (
     <section className="card">
@@ -14,8 +19,8 @@ export default function GuestTable({ rsvps, schedule, editingId, onEditGuest }) 
         <span className="hint">Tap a row to edit</span>
       </div>
 
-      {!rsvps.length ? (
-        <p className="empty-state">No responses yet. Be the first to RSVP above.</p>
+      {rsvps.length === 0 ? (
+        <p className="empty-state">No responses yet. Be the first to add yours!</p>
       ) : (
         <div className="table-wrap">
           <table className="guest-table">
@@ -23,52 +28,92 @@ export default function GuestTable({ rsvps, schedule, editingId, onEditGuest }) 
               <tr>
                 <th>Name</th>
                 <th>Status</th>
-                <th>Dates</th>
-                {includeTime && <th>Time</th>}
+                <th>Days</th>
+                {schedule.includeTime && <th>Time</th>}
                 <th>Note</th>
+                {isHost && <th></th>}
               </tr>
             </thead>
             <tbody>
-              {rsvps.map((r) => {
-                const reason = conflictMap.get(r.id);
+              {rsvps.map((g) => {
+                const isEditing = g.id === editingId;
+                const isConflict = schedule.conflictingGuestIds.has(g.id);
+                const isConfirming = confirmDeleteId === g.id;
+
                 return (
                   <tr
-                    key={r.id}
-                    onClick={() => onEditGuest(r)}
-                    className={[
-                      "guest-row",
-                      reason ? "guest-row-conflict" : "",
-                      r.id === editingId ? "guest-row-editing" : "",
-                    ]
-                      .filter(Boolean)
-                      .join(" ")}
+                    key={g.id}
+                    onClick={() => onEditGuest(g)}
+                    className={`guest-row ${isEditing ? "guest-row-editing" : ""} ${
+                      isConflict ? "guest-row-conflict" : ""
+                    }`}
                   >
                     <td className="cell-name">
-                      <div>{r.name}</div>
-                      {reason && <span className="conflict-tag">{reason}</span>}
+                      <div>{g.name}</div>
+                      {isConflict && (
+                        <div className="conflict-tag">Doesn&apos;t match best date</div>
+                      )}
                     </td>
                     <td>
                       <span
                         className={`status-pill ${
-                          r.status === "yes" ? "pill-yes" : "pill-cant"
+                          g.status === "yes" ? "pill-yes" : "pill-cant"
                         }`}
                       >
-                        {r.status === "yes" ? "Yes" : "Can't"}
+                        {g.status === "yes" ? "Yes" : "Can't"}
                       </span>
                     </td>
                     <td className="cell-list">
-                      {r.status === "yes" && r.availableDates?.length
-                        ? r.availableDates.map(formatDisplayDate).join(", ")
-                        : "—"}
+                      {g.status === "yes" ? formatWeekdayList(g.availableDates) : "—"}
                     </td>
-                    {includeTime && (
+                    {schedule.includeTime && (
                       <td className="cell-list">
-                        {r.status === "yes" && r.availableSlots?.length
-                          ? r.availableSlots.map(formatSlotLabel).join(", ")
+                        {g.status === "yes" && g.availableSlots?.length
+                          ? g.availableSlots.map(formatSlotLabel).join(", ")
                           : "—"}
                       </td>
                     )}
-                    <td className="cell-note">{r.note || "—"}</td>
+                    <td className="cell-note">{g.note || "—"}</td>
+                    {isHost && (
+                      <td
+                        className="guest-delete-cell"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        {isConfirming ? (
+                          <div className="guest-delete-wrap">
+                            <button
+                              type="button"
+                              className="btn btn-danger btn-sm"
+                              disabled={busy}
+                              onClick={async () => {
+                                await onDeleteGuest(g.id);
+                                setConfirmDeleteId(null);
+                              }}
+                            >
+                              Delete
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-ghost btn-sm"
+                              onClick={() => setConfirmDeleteId(null)}
+                            >
+                              No
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            className="guest-delete-btn"
+                            title={`Delete ${g.name}`}
+                            aria-label={`Delete ${g.name}`}
+                            disabled={busy}
+                            onClick={() => setConfirmDeleteId(g.id)}
+                          >
+                            ✕
+                          </button>
+                        )}
+                      </td>
+                    )}
                   </tr>
                 );
               })}

@@ -52,6 +52,26 @@ export function formatDisplayDate(isoDate) {
   });
 }
 
+export function formatWeekday(isoDate) {
+  if (!isoDate) return "";
+  const [y, m, d] = isoDate.split("-").map(Number);
+  if (!y || !m || !d) return isoDate;
+  return new Date(y, m - 1, d).toLocaleDateString("en-US", {
+    weekday: "long",
+  });
+}
+
+export function formatWeekdayList(isoDates) {
+  if (!isoDates || isoDates.length === 0) return "—";
+  const sorted = [...isoDates].sort();
+  const uniqueDays = [];
+  for (const iso of sorted) {
+    const day = formatWeekday(iso);
+    if (day && !uniqueDays.includes(day)) uniqueDays.push(day);
+  }
+  return uniqueDays.length > 0 ? uniqueDays.join(", ") : "—";
+}
+
 export function formatSlotLabel(slot) {
   if (!slot) return "TBD";
   return SLOT_LABELS[slot] || slot.replace("-", "–");
@@ -89,13 +109,11 @@ export function computeScheduleState(event, rsvps) {
     }
   }
 
-  // Earliest date with the highest votes
   const dateEntries = Object.entries(dateCounts).sort((a, b) =>
     b[1] !== a[1] ? b[1] - a[1] : a[0].localeCompare(b[0])
   );
   const autoDate = dateEntries[0]?.[0] || rangeStart || getDefaultRange().dateRangeStart;
 
-  // Earliest slot (in TIME_SLOTS order) with the highest votes
   const maxSlotVotes = includeTime ? Math.max(0, ...Object.values(slotCounts)) : 0;
   const autoSlot = includeTime
     ? TIME_SLOTS.find((s) => slotCounts[s] === maxSlotVotes) ||
@@ -127,9 +145,7 @@ export function computeScheduleState(event, rsvps) {
     }
   }
 
-  // Only flag real guest mismatches (never ties when a guest picked multiple valid options)
   const hasRawConflicts = conflictingGuests.length > 0;
-
   const latestRsvpMs = rsvps.reduce(
     (max, r) => Math.max(max, toMillis(r.updatedAt)),
     0

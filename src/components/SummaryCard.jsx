@@ -1,54 +1,107 @@
-import React from "react";
+import React, { useState } from "react";
 import { formatDisplayDate, formatSlotLabel } from "../utils/scheduleLogic";
 
-export default function SummaryCard({ event, schedule, onCopyLink, copied }) {
-  const {
-    includeTime,
-    counts,
-    activeDate,
-    activeSlot,
-    isLocked,
-    hasRawConflicts,
-    isConflictResolved,
-  } = schedule;
+export default function SummaryCard({
+  event,
+  schedule,
+  isHost,
+  busy,
+  copied,
+  onCopyLink,
+  onArchiveOuting,
+}) {
+  const [confirmArchive, setConfirmArchive] = useState(false);
+
+  const handleConfirmArchive = async () => {
+    await onArchiveOuting();
+    setConfirmArchive(false);
+  };
 
   return (
     <section className="card summary-card">
       <div className="summary-header">
-        <div>
-          <span className="eyebrow">Group Outing</span>
-          <h1>{event.title || "Group Outing"}</h1>
-          {event.dateRangeStart && event.dateRangeEnd && (
-            <p className="range-subtitle">
-              Window: {formatDisplayDate(event.dateRangeStart)} –{" "}
-              {formatDisplayDate(event.dateRangeEnd)}
-            </p>
+        <div className="summary-title-group">
+          {isHost && (
+            <button
+              type="button"
+              className="summary-x-btn"
+              title="Archive outing"
+              aria-label="Archive this outing"
+              disabled={busy}
+              onClick={() => setConfirmArchive((v) => !v)}
+            >
+              ✕
+            </button>
           )}
+          <h1>{event.title || "Untitled Outing"}</h1>
         </div>
-        <button type="button" className="btn btn-ghost btn-sm" onClick={onCopyLink}>
+
+        <button
+          type="button"
+          className="btn btn-ghost btn-sm"
+          onClick={onCopyLink}
+        >
           {copied ? "Copied!" : "Share Link"}
         </button>
       </div>
 
+      {isHost && confirmArchive && (
+        <div className="archive-confirm-bar">
+          <span>
+            Move <strong>{event.title || "this outing"}</strong> to archive?
+          </span>
+          <div className="archive-confirm-actions">
+            <button
+              type="button"
+              className="btn btn-danger btn-sm"
+              disabled={busy}
+              onClick={handleConfirmArchive}
+            >
+              Yes, Archive
+            </button>
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={() => setConfirmArchive(false)}
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
+
       <div
         className={`winning-box ${
-          hasRawConflicts && !isConflictResolved ? "winning-box-conflict" : ""
+          schedule.hasRawConflicts && !schedule.isConflictResolved
+            ? "winning-box-conflict"
+            : ""
         }`}
       >
         <div className="winning-meta">
-          <span className={`badge ${isLocked ? "badge-locked" : "badge-auto"}`}>
-            {isLocked ? "Locked Final Schedule" : "Best Match"}
+          <span
+            className={`badge ${
+              schedule.isLocked ? "badge-locked" : "badge-auto"
+            }`}
+          >
+            {schedule.isLocked ? "Locked" : "Best Match"}
           </span>
-          {hasRawConflicts && !isConflictResolved && (
+          {schedule.hasRawConflicts && !schedule.isConflictResolved && (
             <span className="badge badge-danger">Conflict</span>
           )}
         </div>
+
         <div className="winning-datetime">
-          <span>{formatDisplayDate(activeDate)}</span>
-          {includeTime && activeSlot && (
+          {schedule.counts.yes === 0 && !schedule.isLocked ? (
+            <span>Waiting for votes...</span>
+          ) : (
             <>
-              <span className="dot">•</span>
-              <span>{formatSlotLabel(activeSlot)}</span>
+              <span>{formatDisplayDate(schedule.activeDate)}</span>
+              {schedule.includeTime && schedule.activeSlot && (
+                <>
+                  <span className="dot">•</span>
+                  <span>{formatSlotLabel(schedule.activeSlot)}</span>
+                </>
+              )}
             </>
           )}
         </div>
@@ -56,15 +109,15 @@ export default function SummaryCard({ event, schedule, onCopyLink, copied }) {
 
       <div className="stats-grid">
         <div className="stat-item">
-          <span className="stat-value stat-yes">{counts.yes}</span>
+          <span className="stat-value stat-yes">{schedule.counts.yes}</span>
           <span className="stat-label">Yes</span>
         </div>
         <div className="stat-item">
-          <span className="stat-value stat-cant">{counts.cant}</span>
-          <span className="stat-label">Can't make it</span>
+          <span className="stat-value stat-cant">{schedule.counts.cant}</span>
+          <span className="stat-label">Can&apos;t make it</span>
         </div>
         <div className="stat-item">
-          <span className="stat-value">{counts.total}</span>
+          <span className="stat-value">{schedule.counts.total}</span>
           <span className="stat-label">Total</span>
         </div>
       </div>

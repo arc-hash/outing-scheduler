@@ -1,13 +1,16 @@
-import React, { useEffect, useMemo, useState } from "react";
-import {
-  TIME_SLOTS,
-  formatDisplayDate,
-  formatSlotLabel,
-  isDateInRange,
-  toIsoDate,
-} from "../utils/scheduleLogic";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { TIME_SLOTS, formatSlotLabel, isDateInRange } from "../utils/scheduleLogic";
 
 const WEEKDAYS = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
+
+function getMonthFromIso(iso) {
+  if (iso && /^\d{4}-\d{2}-\d{2}$/.test(iso)) {
+    const [y, m] = iso.split("-").map(Number);
+    return { year: y, month: m - 1 };
+  }
+  const now = new Date();
+  return { year: now.getFullYear(), month: now.getMonth() };
+}
 
 export default function RsvpForm({
   event,
@@ -17,66 +20,77 @@ export default function RsvpForm({
   onSubmitRsvp,
   saving,
 }) {
-  const includeTime = event.includeTime !== false;
+  const nameInputRef = useRef(null);
   const rangeStart = event.dateRangeStart || event.defaultDate || "";
   const rangeEnd = event.dateRangeEnd || "";
+  const editingId = editingRsvp?.id || null;
 
   const [name, setName] = useState("");
   const [status, setStatus] = useState("yes");
   const [availableDates, setAvailableDates] = useState([]);
   const [availableSlots, setAvailableSlots] = useState([]);
   const [note, setNote] = useState("");
-  const [error, setError] = useState("");
-  const [viewMonth, setViewMonth] = useState(() => {
-    const base = rangeStart ? new Date(`${rangeStart}T00:00:00`) : new Date();
-    return new Date(base.getFullYear(), base.getMonth(), 1);
-  });
+  const [formError, setFormError] = useState("");
+  const [savedMsg, setSavedMsg] = useState("");
+  const [viewMonth, setViewMonth] = useState(() => getMonthFromIso(rangeStart));
 
   useEffect(() => {
-    if (rangeStart) {
-      const base = new Date(`${rangeStart}T00:00:00`);
-      setViewMonth(new Date(base.getFullYear(), base.getMonth(), 1));
-    }
+    setViewMonth(getMonthFromIso(rangeStart));
   }, [rangeStart]);
 
   useEffect(() => {
     if (editingRsvp) {
       setName(editingRsvp.name || "");
       setStatus(editingRsvp.status || "yes");
-      setAvailableDates(
-        (editingRsvp.availableDates || []).filter((d) =>
-          isDateInRange(d, rangeStart, rangeEnd)
-        )
-      );
+      setAvailableDates(editingRsvp.availableDates || []);
       setAvailableSlots(editingRsvp.availableSlots || []);
       setNote(editingRsvp.note || "");
-      setError("");
     } else {
       setName("");
       setStatus("yes");
-      setAvailableDates(rangeStart ? [rangeStart] : []);
-      setAvailableSlots(
-        event.defaultTimeSlot ? [event.defaultTimeSlot] : [TIME_SLOTS[0]]
-      );
+      setAvailableDates([]);
+      setAvailableSlots([]);
       setNote("");
-      setError("");
     }
-  }, [editingRsvp, rangeStart, rangeEnd, event.defaultTimeSlot]);
+    setFormError("");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editingId]);
 
-  const calendarDays = useMemo(() => {
-    const y = viewMonth.getFullYear();
-    const m = viewMonth.getMonth();
-    const first = new Date(y, m, 1).getDay();
-    const count = new Date(y, m + 1, 0).getDate();
-    const cells = Array.from({ length: first }, () => null);
-    for (let d = 1; d <= count; d++) cells.push(toIsoDate(new Date(y, m, d)));
+  const handleStartNewGuest = () => {
+    onClearEditing();
+    setName("");
+    setStatus("yes");
+    setAvailableDates([]);
+    setAvailableSlots([]);
+    setNote("");
+    setFormError("");
+    setSavedMsg("");
+    setTimeout(() => nameInputRef.current?.focus(), 0);
+  };
+
+  const monthTitle = useMemo(() => {
+    return new Date(viewMonth.year, viewMonth.month, 1).toLocaleDateString("en-US", {
+      month: "long",
+      year: "numeric",
+    });
+  }, [viewMonth]);
+
+  const calendarCells = useMemo(() => {
+    const firstDay = new Date(viewMonth.year, viewMonth.month, 1).getDay();
+    const daysInMonth = new Date(viewMonth.year, viewMonth.month + 1, 0).getDate();
+    const cells = [];
+    for (let i = 0; i < firstDay; i++) cells.push(null);
+    for (let d = 1; d <= daysInMonth; d++) {
+      const m = String(viewMonth.month + 1).padStart(2, "0");
+      const dayStr = String(d).padStart(2, "0");
+      cells.push({ day: d, iso: `${viewMonth.year}-${m}-${dayStr}` });
+    }
     return cells;
   }, [viewMonth]);
 
   const toggleDate = (iso) => {
-    if (!isDateInRange(iso, rangeStart, rangeEnd)) return;
     setAvailableDates((prev) =>
-      prev.includes(iso) ? prev.filter((d) => d !== iso) : [...prev, iso].sort()
+      prev.includes(iso) ? prev.filter((d) => d !== iso) : [...prev, iso]
     );
   };
 
@@ -86,53 +100,89 @@ export default function RsvpForm({
     );
   };
 
+  const shiftMonth = (delta) => {
+    setViewMonth((prev) => {
+      const d = new Date(prev.year, prev.month + delta, 1);
+      return { year: d.getFullYear(), month: d.getMonth() };
+    });
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!name.trim()) return setError("Enter your name before submitting.");
-    if (status === "yes" && availableDates.length === 0) {
-      return setError("Pick at least one available date inside the range.");
-    }
-    if (status === "yes" && includeTime && availableSlots.length === 0) {
-      return setError("Pick at least one available time slot.");
+    setFormError("");
+    setSavedMsg("");
+
+    const trimmedName = name.trim();
+    if (!trimmedName) {
+      setFormError("Please enter your name.");
+      return;
     }
 
-    setError("");
-    await onSubmitRsvp({
-      id: editingRsvp?.id || null,
-      name: name.trim(),
+    const validDates = availableDates.filter((d) =>
+      isDateInRange(d, rangeStart, rangeEnd)
+    );
+
+    if (status === "yes" && validDates.length === 0) {
+      setFormError("Pick at least one available date.");
+      return;
+    }
+
+    if (status === "yes" && schedule.includeTime && availableSlots.length === 0) {
+      setFormError("Pick at least one time slot.");
+      return;
+    }
+
+    const ok = await onSubmitRsvp({
+      id: editingId,
+      name: trimmedName,
       status,
-      availableDates: status === "yes" ? availableDates : [],
-      availableSlots: status === "yes" && includeTime ? availableSlots : [],
+      availableDates: status === "yes" ? validDates.sort() : [],
+      availableSlots: status === "yes" && schedule.includeTime ? availableSlots : [],
       note: note.trim(),
     });
+
+    if (ok) {
+      setSavedMsg(editingId ? "Updated!" : `Saved ${trimmedName}!`);
+      setTimeout(() => setSavedMsg(""), 2600);
+    }
   };
 
   return (
     <section className="card">
-      <div className="section-header">
-        <h2>{editingRsvp ? `Editing ${editingRsvp.name}` : "Your RSVP"}</h2>
-        {editingRsvp && (
-          <button
-            type="button"
-            className="btn btn-ghost btn-sm"
-            onClick={onClearEditing}
-          >
-            + New Guest
-          </button>
+      <button
+        type="button"
+        className="btn btn-primary btn-full rsvp-new-guest-btn"
+        onClick={handleStartNewGuest}
+      >
+        + Make a New Guest
+      </button>
+
+      <div
+        className={`rsvp-mode-banner ${
+          editingRsvp ? "rsvp-mode-editing" : ""
+        }`}
+      >
+        {editingRsvp ? (
+          <>
+            <span className="rsvp-mode-sub">Editing Guest</span>
+            <h2 className="rsvp-mode-title">{editingRsvp.name}</h2>
+          </>
+        ) : (
+          <h2 className="rsvp-mode-title">New Guest</h2>
         )}
       </div>
 
-      <form onSubmit={handleSubmit} className="rsvp-form">
+      <form className="rsvp-form" onSubmit={handleSubmit}>
         <div className="field">
           <label htmlFor="guest-name">Name</label>
           <input
+            ref={nameInputRef}
             id="guest-name"
             type="text"
-            placeholder="e.g., Alex"
+            placeholder="Type your name"
             value={name}
             onChange={(e) => setName(e.target.value)}
             maxLength={40}
-            autoComplete="name"
           />
         </div>
 
@@ -144,14 +194,14 @@ export default function RsvpForm({
               className={`seg-btn ${status === "yes" ? "seg-yes-active" : ""}`}
               onClick={() => setStatus("yes")}
             >
-              Yes, I'm in
+              Yes, I&apos;m in
             </button>
             <button
               type="button"
               className={`seg-btn ${status === "cant" ? "seg-cant-active" : ""}`}
               onClick={() => setStatus("cant")}
             >
-              Can't make it
+              Can&apos;t make it
             </button>
           </div>
         </div>
@@ -161,76 +211,54 @@ export default function RsvpForm({
             <div className="field">
               <div className="field-row">
                 <label>Pick Your Available Dates</label>
-                {rangeStart && rangeEnd && (
-                  <span className="hint">
-                    {formatDisplayDate(rangeStart)} – {formatDisplayDate(rangeEnd)}
-                  </span>
-                )}
               </div>
-
               <div className="calendar">
                 <div className="calendar-nav">
                   <button
                     type="button"
                     className="btn btn-ghost btn-sm"
-                    onClick={() =>
-                      setViewMonth(
-                        new Date(viewMonth.getFullYear(), viewMonth.getMonth() - 1, 1)
-                      )
-                    }
+                    onClick={() => shiftMonth(-1)}
                   >
                     Prev
                   </button>
-                  <span className="calendar-title">
-                    {viewMonth.toLocaleDateString("en-US", {
-                      month: "long",
-                      year: "numeric",
-                    })}
-                  </span>
+                  <span className="calendar-title">{monthTitle}</span>
                   <button
                     type="button"
                     className="btn btn-ghost btn-sm"
-                    onClick={() =>
-                      setViewMonth(
-                        new Date(viewMonth.getFullYear(), viewMonth.getMonth() + 1, 1)
-                      )
-                    }
+                    onClick={() => shiftMonth(1)}
                   >
                     Next
                   </button>
                 </div>
-
                 <div className="calendar-grid">
                   {WEEKDAYS.map((w) => (
                     <div key={w} className="cal-weekday">
                       {w}
                     </div>
                   ))}
-                  {calendarDays.map((iso, idx) => {
-                    if (!iso) return <div key={`e-${idx}`} />;
-                    const inRange = isDateInRange(iso, rangeStart, rangeEnd);
-                    const selected = inRange && availableDates.includes(iso);
-                    const votes = inRange ? schedule.dateCounts[iso] || 0 : 0;
-                    const isTied = false;
-                    const isActive = inRange && iso === schedule.activeDate;
+                  {calendarCells.map((cell, i) => {
+                    if (!cell) return <div key={`empty-${i}`} />;
+                    const inRange = isDateInRange(cell.iso, rangeStart, rangeEnd);
+                    const selected = availableDates.includes(cell.iso);
+                    const isBest =
+                      inRange &&
+                      schedule.counts.yes > 0 &&
+                      cell.iso === schedule.activeDate;
+                    const votes = inRange ? schedule.dateCounts[cell.iso] || 0 : 0;
 
                     return (
                       <button
-                        key={iso}
+                        key={cell.iso}
                         type="button"
                         disabled={!inRange}
-                        onClick={() => toggleDate(iso)}
-                        className={[
-                          "cal-day",
-                          !inRange ? "cal-day-disabled" : "",
-                          selected ? "cal-day-selected" : "",
-                          isActive ? "cal-day-active" : "",
-                          isTied ? "cal-day-conflict" : "",
-                        ]
-                          .filter(Boolean)
-                          .join(" ")}
+                        onClick={() => toggleDate(cell.iso)}
+                        className={`cal-day ${
+                          !inRange ? "cal-day-disabled" : ""
+                        } ${selected ? "cal-day-selected" : ""} ${
+                          isBest ? "cal-day-active" : ""
+                        }`}
                       >
-                        <span className="cal-num">{Number(iso.slice(-2))}</span>
+                        <span className="cal-num">{cell.day}</span>
                         {votes > 0 && <span className="vote-badge">{votes}</span>}
                       </button>
                     );
@@ -239,7 +267,7 @@ export default function RsvpForm({
               </div>
             </div>
 
-            {includeTime && (
+            {schedule.includeTime && (
               <div className="field">
                 <div className="field-row">
                   <label>Available Time Slots</label>
@@ -249,20 +277,14 @@ export default function RsvpForm({
                   {TIME_SLOTS.map((slot) => {
                     const selected = availableSlots.includes(slot);
                     const votes = schedule.slotCounts[slot] || 0;
-                    const isTied = false;
-
                     return (
                       <button
                         key={slot}
                         type="button"
                         onClick={() => toggleSlot(slot)}
-                        className={[
-                          "slot-btn",
-                          selected ? "slot-btn-selected" : "",
-                          isTied ? "slot-btn-conflict" : "",
-                        ]
-                          .filter(Boolean)
-                          .join(" ")}
+                        className={`slot-btn ${
+                          selected ? "slot-btn-selected" : ""
+                        }`}
                       >
                         <span>{formatSlotLabel(slot)}</span>
                         {votes > 0 && <span className="slot-count">{votes}</span>}
@@ -287,14 +309,19 @@ export default function RsvpForm({
           />
         </div>
 
-        {error && <p className="form-error">{error}</p>}
+        {formError && <p className="form-error">{formError}</p>}
+        {savedMsg && <p className="form-saved">{savedMsg}</p>}
 
-        <button type="submit" className="btn btn-primary btn-full" disabled={saving}>
+        <button
+          type="submit"
+          className="btn btn-primary btn-full"
+          disabled={saving}
+        >
           {saving
             ? "Saving..."
             : editingRsvp
             ? "Update Response"
-            : "Submit RSVP"}
+            : "Submit Response"}
         </button>
       </form>
     </section>
