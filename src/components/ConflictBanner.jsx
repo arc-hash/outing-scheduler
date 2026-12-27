@@ -1,62 +1,64 @@
+// === [CONFLICT BLOCK 1: IMPORTS AND MESSAGE BUILDER] START ===
 import React from "react";
-import { formatDisplayDate, formatSlotLabel } from "../utils/scheduleLogic";
+import { formatCompactDates, formatSlotLabel } from "../utils/scheduleLogic";
 
+function buildConflictPrompt(guest, schedule) {
+  if (guest.dateMiss && guest.availableDates?.length > 0) {
+    return `Are you willing to go on ${formatCompactDates(
+      guest.availableDates
+    )} so that ${guest.name} can join?`;
+  }
+  if (guest.slotMiss && guest.availableSlots?.length > 0) {
+    const slots = guest.availableSlots.map(formatSlotLabel).join(" or ");
+    return `Are you willing to go on ${formatCompactDates([
+      schedule.activeDate,
+    ])} (${slots}) so that ${guest.name} can join?`;
+  }
+  return `Are you willing to adjust the date so that ${guest.name} can join?`;
+}
+// === [CONFLICT BLOCK 1: IMPORTS AND MESSAGE BUILDER] END ===
+
+// === [CONFLICT BLOCK 2: BANNER RENDER] START ===
 export default function ConflictBanner({
   schedule,
   isHost,
+  busy,
   onResolveConflict,
   onLockCurrent,
-  busy,
 }) {
-  const {
-    includeTime,
-    hasRawConflicts,
-    isConflictResolved,
-    conflictingGuests,
-    activeDate,
-    activeSlot,
-    isLocked,
-  } = schedule;
+  if (!schedule.hasRawConflicts) return null;
 
-  if (!hasRawConflicts) return null;
-
-  if (isConflictResolved) {
+  if (schedule.isConflictResolved) {
+    if (!isHost) return null;
     return (
       <div className="conflict-resolved-bar">
-        <span>Conflicts marked resolved by host (re-alerts if RSVPs change).</span>
+        Conflict marked resolved. (Hidden from guests)
       </div>
     );
   }
 
-  const activeLabel =
-    includeTime && activeSlot
-      ? `${formatDisplayDate(activeDate)} (${formatSlotLabel(activeSlot)})`
-      : formatDisplayDate(activeDate);
-
   return (
-    <section className="card conflict-banner" role="alert">
-      <div className="conflict-header">
-        <strong>Schedule Mismatch</strong>
-        <span className="badge badge-danger">Action Needed</span>
+    <section className="card conflict-banner">
+      <div className="conflict-messages">
+        {schedule.conflictingGuests.map((g) => (
+          <p key={g.id} className="conflict-prompt">
+            {buildConflictPrompt(g, schedule)}
+          </p>
+        ))}
       </div>
-
-      <ul className="conflict-list">
-        <li>
-          <strong>Can't make {activeLabel}:</strong>{" "}
-          {conflictingGuests.map((g) => `${g.name} (${g.reason})`).join(", ")}
-        </li>
-      </ul>
 
       {isHost && (
         <div className="conflict-actions">
-          {!isLocked && (
+          {!schedule.isLocked && (
             <button
               type="button"
-              className="btn btn-danger btn-sm"
+              className="btn btn-primary btn-sm"
               disabled={busy}
-              onClick={() => onLockCurrent(activeDate, includeTime ? activeSlot : null)}
+              onClick={() =>
+                onLockCurrent(schedule.activeDate, schedule.activeSlot)
+              }
             >
-              Lock {activeLabel}
+              Lock This Schedule
             </button>
           )}
           <button
@@ -72,3 +74,4 @@ export default function ConflictBanner({
     </section>
   );
 }
+// === [CONFLICT BLOCK 2: BANNER RENDER] END ===

@@ -1,3 +1,4 @@
+// === [SUMMARY BLOCK 1: IMPORTS AND STATE] START ===
 import React, { useState } from "react";
 import { formatDisplayDate, formatSlotLabel } from "../utils/scheduleLogic";
 
@@ -16,9 +17,11 @@ export default function SummaryCard({
     await onArchiveOuting();
     setConfirmArchive(false);
   };
+// === [SUMMARY BLOCK 1: IMPORTS AND STATE] END ===
 
   return (
     <section className="card summary-card">
+      {/* === [SUMMARY BLOCK 2: TITLE AND ARCHIVE X] START === */}
       <div className="summary-header">
         <div className="summary-title-group">
           {isHost && (
@@ -69,7 +72,9 @@ export default function SummaryCard({
           </div>
         </div>
       )}
+      {/* === [SUMMARY BLOCK 2: TITLE AND ARCHIVE X] END === */}
 
+      {/* === [SUMMARY BLOCK 3: BEST MATCH AND COUNTS] START === */}
       <div
         className={`winning-box ${
           schedule.hasRawConflicts && !schedule.isConflictResolved
@@ -121,6 +126,7 @@ export default function SummaryCard({
           <span className="stat-label">Total</span>
         </div>
       </div>
+      {/* === [SUMMARY BLOCK 3: BEST MATCH AND COUNTS] END === */}
     </section>
   );
 }

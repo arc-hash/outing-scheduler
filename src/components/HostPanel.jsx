@@ -1,9 +1,10 @@
+// === [HOST BLOCK 1: IMPORTS AND STATE] START ===
 import React, { useEffect, useState } from "react";
 import {
   TIME_SLOTS,
+  formatCompactDates,
   formatDisplayDate,
   formatSlotLabel,
-  formatWeekdayList,
 } from "../utils/scheduleLogic";
 
 export default function HostPanel({
@@ -89,6 +90,7 @@ export default function HostPanel({
       setTimeout(() => setRecordSavedMsg(""), 2500);
     }
   };
+// === [HOST BLOCK 1: IMPORTS AND STATE] END ===
 
   return (
     <section className="card host-card">
@@ -103,6 +105,7 @@ export default function HostPanel({
 
       {open && (
         <div className="host-form">
+          {/* === [HOST BLOCK 2: ACTIVE OUTING SETTINGS] START === */}
           {isActive && (
             <form onSubmit={handleSave} className="host-form host-settings-inner">
               <div className="field">
@@ -191,7 +194,9 @@ export default function HostPanel({
               </div>
             </form>
           )}
+          {/* === [HOST BLOCK 2: ACTIVE OUTING SETTINGS] END === */}
 
+          {/* === [HOST BLOCK 3: PAST OUTINGS ARCHIVE AND RECORDS] START === */}
           <div className="history-section">
             <div className="section-header">
               <h2>Past Outings Archive</h2>
@@ -241,7 +246,7 @@ export default function HostPanel({
                       <tr>
                         <th>Name</th>
                         <th>Status</th>
-                        <th>Days</th>
+                        <th>Dates</th>
                         <th>Note</th>
                       </tr>
                     </thead>
@@ -267,7 +272,7 @@ export default function HostPanel({
                             </td>
                             <td className="cell-list">
                               {r.status === "yes"
-                                ? formatWeekdayList(r.availableDates)
+                                ? formatCompactDates(r.availableDates)
                                 : "—"}
                             </td>
                             <td className="cell-note">{r.note || "—"}</td>
@@ -354,6 +359,7 @@ export default function HostPanel({
               </div>
             )}
           </div>
+          {/* === [HOST BLOCK 3: PAST OUTINGS ARCHIVE AND RECORDS] END === */}
         </div>
       )}
     </section>

@@ -1,17 +1,47 @@
+// === [RSVP BLOCK 1: IMPORTS AND CALENDAR HELPERS] START ===
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { TIME_SLOTS, formatSlotLabel, isDateInRange } from "../utils/scheduleLogic";
 
 const WEEKDAYS = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
+const SHORT_MONTH_TAGS = [
+  "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+  "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+];
 
-function getMonthFromIso(iso) {
-  if (iso && /^\d{4}-\d{2}-\d{2}$/.test(iso)) {
-    const [y, m] = iso.split("-").map(Number);
-    return { year: y, month: m - 1 };
-  }
-  const now = new Date();
-  return { year: now.getFullYear(), month: now.getMonth() };
+function parseIsoLocal(iso) {
+  if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return null;
+  const [y, m, d] = iso.split("-").map(Number);
+  return new Date(y, m - 1, d);
 }
 
+function getMonthFromIso(iso) {
+  const d = parseIsoLocal(iso) || new Date();
+  return { year: d.getFullYear(), month: d.getMonth() };
+}
+
+function formatRangeHeader(startDate, endDate) {
+  const sameMonth =
+    startDate.getFullYear() === endDate.getFullYear() &&
+    startDate.getMonth() === endDate.getMonth();
+  if (sameMonth) {
+    return startDate.toLocaleDateString("en-US", {
+      month: "long",
+      year: "numeric",
+    });
+  }
+  const sameYear = startDate.getFullYear() === endDate.getFullYear();
+  if (sameYear) {
+    return `${SHORT_MONTH_TAGS[startDate.getMonth()]} – ${
+      SHORT_MONTH_TAGS[endDate.getMonth()]
+    } ${startDate.getFullYear()}`;
+  }
+  return `${SHORT_MONTH_TAGS[startDate.getMonth()]} ${startDate.getFullYear()} – ${
+    SHORT_MONTH_TAGS[endDate.getMonth()]
+  } ${endDate.getFullYear()}`;
+}
+// === [RSVP BLOCK 1: IMPORTS AND CALENDAR HELPERS] END ===
+
+// === [RSVP BLOCK 2: FORM STATE AND HANDLERS] START ===
 export default function RsvpForm({
   event,
   schedule,
@@ -67,26 +97,6 @@ export default function RsvpForm({
     setSavedMsg("");
     setTimeout(() => nameInputRef.current?.focus(), 0);
   };
-
-  const monthTitle = useMemo(() => {
-    return new Date(viewMonth.year, viewMonth.month, 1).toLocaleDateString("en-US", {
-      month: "long",
-      year: "numeric",
-    });
-  }, [viewMonth]);
-
-  const calendarCells = useMemo(() => {
-    const firstDay = new Date(viewMonth.year, viewMonth.month, 1).getDay();
-    const daysInMonth = new Date(viewMonth.year, viewMonth.month + 1, 0).getDate();
-    const cells = [];
-    for (let i = 0; i < firstDay; i++) cells.push(null);
-    for (let d = 1; d <= daysInMonth; d++) {
-      const m = String(viewMonth.month + 1).padStart(2, "0");
-      const dayStr = String(d).padStart(2, "0");
-      cells.push({ day: d, iso: `${viewMonth.year}-${m}-${dayStr}` });
-    }
-    return cells;
-  }, [viewMonth]);
 
   const toggleDate = (iso) => {
     setAvailableDates((prev) =>
@@ -146,9 +156,75 @@ export default function RsvpForm({
       setTimeout(() => setSavedMsg(""), 2600);
     }
   };
+// === [RSVP BLOCK 2: FORM STATE AND HANDLERS] END ===
+
+// === [RSVP BLOCK 3: CONTINUOUS CALENDAR DATA] START ===
+  const calendarModel = useMemo(() => {
+    const startDate = parseIsoLocal(rangeStart);
+    const endDate = parseIsoLocal(rangeEnd);
+
+    if (startDate && endDate && endDate >= startDate) {
+      const spanDays =
+        Math.round((endDate - startDate) / (1000 * 60 * 60 * 24)) + 1;
+
+      if (spanDays <= 63) {
+        const gridStart = new Date(startDate);
+        gridStart.setDate(startDate.getDate() - startDate.getDay());
+        const gridEnd = new Date(endDate);
+        gridEnd.setDate(endDate.getDate() + (6 - endDate.getDay()));
+
+        const cells = [];
+        const cur = new Date(gridStart);
+        while (cur <= gridEnd) {
+          const y = cur.getFullYear();
+          const m = cur.getMonth();
+          const d = cur.getDate();
+          const iso = `${y}-${String(m + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+          const showMonthTag = d === 1 || iso === rangeStart;
+          cells.push({
+            day: d,
+            iso,
+            monthTag: showMonthTag ? SHORT_MONTH_TAGS[m] : "",
+          });
+          cur.setDate(cur.getDate() + 1);
+        }
+
+        return {
+          mode: "range",
+          title: formatRangeHeader(startDate, endDate),
+          cells,
+        };
+      }
+    }
+
+    const firstDay = new Date(viewMonth.year, viewMonth.month, 1).getDay();
+    const daysInMonth = new Date(viewMonth.year, viewMonth.month + 1, 0).getDate();
+    const cells = [];
+    for (let i = 0; i < firstDay; i++) cells.push(null);
+    for (let d = 1; d <= daysInMonth; d++) {
+      const m = String(viewMonth.month + 1).padStart(2, "0");
+      const dayStr = String(d).padStart(2, "0");
+      cells.push({
+        day: d,
+        iso: `${viewMonth.year}-${m}-${dayStr}`,
+        monthTag: "",
+      });
+    }
+
+    return {
+      mode: "month",
+      title: new Date(viewMonth.year, viewMonth.month, 1).toLocaleDateString(
+        "en-US",
+        { month: "long", year: "numeric" }
+      ),
+      cells,
+    };
+  }, [rangeStart, rangeEnd, viewMonth]);
+// === [RSVP BLOCK 3: CONTINUOUS CALENDAR DATA] END ===
 
   return (
     <section className="card">
+      {/* === [RSVP BLOCK 4: NEW GUEST BUTTON AND EDITING BANNER] START === */}
       <button
         type="button"
         className="btn btn-primary btn-full rsvp-new-guest-btn"
@@ -157,22 +233,16 @@ export default function RsvpForm({
         + Make a New Guest
       </button>
 
-      <div
-        className={`rsvp-mode-banner ${
-          editingRsvp ? "rsvp-mode-editing" : ""
-        }`}
-      >
-        {editingRsvp ? (
-          <>
-            <span className="rsvp-mode-sub">Editing Guest</span>
-            <h2 className="rsvp-mode-title">{editingRsvp.name}</h2>
-          </>
-        ) : (
-          <h2 className="rsvp-mode-title">New Guest</h2>
-        )}
-      </div>
+      {editingRsvp && (
+        <div className="rsvp-mode-banner rsvp-mode-editing">
+          <span className="rsvp-mode-sub">Editing Guest</span>
+          <h2 className="rsvp-mode-title">{editingRsvp.name}</h2>
+        </div>
+      )}
+      {/* === [RSVP BLOCK 4: NEW GUEST BUTTON AND EDITING BANNER] END === */}
 
       <form className="rsvp-form" onSubmit={handleSubmit}>
+        {/* === [RSVP BLOCK 5: NAME AND YES/CANT FIELDS] START === */}
         <div className="field">
           <label htmlFor="guest-name">Name</label>
           <input
@@ -205,30 +275,40 @@ export default function RsvpForm({
             </button>
           </div>
         </div>
+        {/* === [RSVP BLOCK 5: NAME AND YES/CANT FIELDS] END === */}
 
         {status === "yes" && (
           <>
+            {/* === [RSVP BLOCK 6: CALENDAR RENDER] START === */}
             <div className="field">
               <div className="field-row">
                 <label>Pick Your Available Dates</label>
               </div>
               <div className="calendar">
-                <div className="calendar-nav">
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-sm"
-                    onClick={() => shiftMonth(-1)}
-                  >
-                    Prev
-                  </button>
-                  <span className="calendar-title">{monthTitle}</span>
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-sm"
-                    onClick={() => shiftMonth(1)}
-                  >
-                    Next
-                  </button>
+                <div
+                  className={`calendar-nav ${
+                    calendarModel.mode === "range" ? "calendar-nav-center" : ""
+                  }`}
+                >
+                  {calendarModel.mode === "month" && (
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      onClick={() => shiftMonth(-1)}
+                    >
+                      Prev
+                    </button>
+                  )}
+                  <span className="calendar-title">{calendarModel.title}</span>
+                  {calendarModel.mode === "month" && (
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      onClick={() => shiftMonth(1)}
+                    >
+                      Next
+                    </button>
+                  )}
                 </div>
                 <div className="calendar-grid">
                   {WEEKDAYS.map((w) => (
@@ -236,14 +316,10 @@ export default function RsvpForm({
                       {w}
                     </div>
                   ))}
-                  {calendarCells.map((cell, i) => {
+                  {calendarModel.cells.map((cell, i) => {
                     if (!cell) return <div key={`empty-${i}`} />;
                     const inRange = isDateInRange(cell.iso, rangeStart, rangeEnd);
                     const selected = availableDates.includes(cell.iso);
-                    const isBest =
-                      inRange &&
-                      schedule.counts.yes > 0 &&
-                      cell.iso === schedule.activeDate;
                     const votes = inRange ? schedule.dateCounts[cell.iso] || 0 : 0;
 
                     return (
@@ -254,10 +330,11 @@ export default function RsvpForm({
                         onClick={() => toggleDate(cell.iso)}
                         className={`cal-day ${
                           !inRange ? "cal-day-disabled" : ""
-                        } ${selected ? "cal-day-selected" : ""} ${
-                          isBest ? "cal-day-active" : ""
-                        }`}
+                        } ${selected ? "cal-day-selected" : ""}`}
                       >
+                        {cell.monthTag && inRange && (
+                          <span className="cal-month-tag">{cell.monthTag}</span>
+                        )}
                         <span className="cal-num">{cell.day}</span>
                         {votes > 0 && <span className="vote-badge">{votes}</span>}
                       </button>
@@ -266,7 +343,9 @@ export default function RsvpForm({
                 </div>
               </div>
             </div>
+            {/* === [RSVP BLOCK 6: CALENDAR RENDER] END === */}
 
+            {/* === [RSVP BLOCK 7: TIME SLOTS] START === */}
             {schedule.includeTime && (
               <div className="field">
                 <div className="field-row">
@@ -294,9 +373,11 @@ export default function RsvpForm({
                 </div>
               </div>
             )}
+            {/* === [RSVP BLOCK 7: TIME SLOTS] END === */}
           </>
         )}
 
+        {/* === [RSVP BLOCK 8: NOTE AND SUBMIT] START === */}
         <div className="field">
           <label htmlFor="guest-note">Short Note (optional)</label>
           <input
@@ -323,6 +404,7 @@ export default function RsvpForm({
             ? "Update Response"
             : "Submit Response"}
         </button>
+        {/* === [RSVP BLOCK 8: NOTE AND SUBMIT] END === */}
       </form>
     </section>
   );

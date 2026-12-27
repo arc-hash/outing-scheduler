@@ -1,3 +1,4 @@
+/* === [CSS BLOCK 1: COLORS AND THEME] START === */
 :root {
   --bg: #171510;
   --surface: #221f18;
@@ -18,7 +19,9 @@
   --danger-soft: rgba(251, 113, 133, 0.16);
   --radius: 22px;
 }
+/* === [CSS BLOCK 1: COLORS AND THEME] END === */
 
+/* === [CSS BLOCK 2: BASE LAYOUT AND TYPOGRAPHY] START === */
 * {
   box-sizing: border-box;
 }
@@ -30,7 +33,6 @@ body {
   color: var(--text);
   min-height: 100vh;
   background-color: var(--bg);
-  /* Subtle muted gold star pattern (toned down) */
   background-image:
     radial-gradient(circle at 18px 18px, rgba(250, 204, 21, 0.07) 2px, transparent 2.5px),
     radial-gradient(circle at 46px 46px, rgba(250, 204, 21, 0.05) 1.5px, transparent 2px);
@@ -68,7 +70,7 @@ h2 {
 }
 
 h1 {
-  margin: 4px 0 0;
+  margin: 0;
   font-size: 1.55rem;
   font-weight: 700;
 }
@@ -79,22 +81,6 @@ h2 {
   font-weight: 600;
 }
 
-.eyebrow {
-  display: inline-block;
-  font-family: "Fredoka", sans-serif;
-  font-size: 0.72rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--accent);
-}
-
-.range-subtitle {
-  margin: 4px 0 0;
-  font-size: 0.84rem;
-  color: var(--text-muted);
-}
-
 .hint {
   font-size: 0.8rem;
   color: var(--text-muted);
@@ -102,7 +88,6 @@ h2 {
 
 .summary-header,
 .section-header,
-.conflict-header,
 .field-row {
   display: flex;
   justify-content: space-between;
@@ -113,8 +98,57 @@ h2 {
 .section-header {
   margin-bottom: 14px;
 }
+/* === [CSS BLOCK 2: BASE LAYOUT AND TYPOGRAPHY] END === */
 
-/* Winning date card */
+/* === [CSS BLOCK 3: SUMMARY CARD AND STATS] START === */
+.summary-title-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.summary-x-btn {
+  flex-shrink: 0;
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  border: 2px solid var(--border-strong);
+  background: var(--surface-elevated);
+  color: var(--danger);
+  font-size: 1rem;
+  font-weight: 800;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.1s ease, border-color 0.15s ease;
+}
+
+.summary-x-btn:hover:not(:disabled) {
+  border-color: var(--danger);
+  background: var(--danger-soft);
+}
+
+.archive-confirm-bar {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 2px solid var(--danger);
+  background: var(--danger-soft);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.9rem;
+}
+
+.archive-confirm-actions {
+  display: flex;
+  gap: 8px;
+}
+
 .winning-box {
   margin-top: 14px;
   padding: 14px 16px;
@@ -171,7 +205,6 @@ h2 {
   color: #fecdd3;
 }
 
-/* Counters */
 .stats-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -197,18 +230,27 @@ h2 {
 .stat-yes { color: var(--yes); }
 .stat-cant { color: var(--danger); }
 .stat-label { font-size: 0.76rem; font-weight: 700; color: var(--text-muted); }
+/* === [CSS BLOCK 3: SUMMARY CARD AND STATS] END === */
 
-/* Conflict banner */
-.conflict-banner {
+/* === [CSS BLOCK 4: CONFLICT MESSAGE BANNER] START === */
+.conflict-banner,
+.connection-banner {
   border-color: var(--danger);
   background: var(--danger-soft);
 }
 
-.conflict-list {
-  margin: 10px 0 12px;
-  padding-left: 18px;
-  font-size: 0.9rem;
+.conflict-messages {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.conflict-prompt {
+  margin: 0;
+  font-size: 0.98rem;
+  font-weight: 700;
   line-height: 1.45;
+  color: var(--text);
 }
 
 .conflict-actions,
@@ -216,6 +258,7 @@ h2 {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+  margin-top: 12px;
 }
 
 .conflict-resolved-bar {
@@ -225,13 +268,46 @@ h2 {
   border: 2px dashed var(--border);
   border-radius: 14px;
 }
+/* === [CSS BLOCK 4: CONFLICT MESSAGE BANNER] END === */
 
-/* Forms */
+/* === [CSS BLOCK 5: FORMS AND BUTTONS] START === */
 .rsvp-form,
 .host-form {
   display: flex;
   flex-direction: column;
   gap: 14px;
+}
+
+.rsvp-new-guest-btn {
+  font-size: 1.05rem;
+  padding: 13px 18px;
+  margin-bottom: 14px;
+}
+
+.rsvp-mode-banner {
+  text-align: center;
+  padding: 12px 14px;
+  margin-bottom: 16px;
+  border-radius: 16px;
+  border: 2px solid var(--accent);
+  background: var(--accent-soft);
+}
+
+.rsvp-mode-sub {
+  display: block;
+  font-size: 0.78rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--accent);
+  margin-bottom: 2px;
+}
+
+.rsvp-mode-title {
+  margin: 0;
+  font-size: 1.65rem;
+  font-weight: 700;
+  line-height: 1.2;
 }
 
 .field {
@@ -266,7 +342,6 @@ select:focus {
   border-color: var(--accent);
 }
 
-/* Segmented Yes / Can't */
 .segmented {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -299,7 +374,71 @@ select:focus {
   color: #fecdd3;
 }
 
-/* Calendar */
+.btn {
+  border: 2px solid transparent;
+  border-radius: 999px;
+  font-family: "Fredoka", "Nunito", sans-serif;
+  font-weight: 600;
+  cursor: pointer;
+  font-size: 0.96rem;
+  padding: 10px 18px;
+  transition: transform 0.1s ease, filter 0.15s ease;
+}
+
+.btn:active:not(:disabled),
+.seg-btn:active,
+.slot-btn:active,
+.cal-day:active:not(:disabled) {
+  transform: translateY(2px);
+}
+
+.btn:disabled { opacity: 0.55; cursor: not-allowed; }
+.btn-sm { font-size: 0.82rem; padding: 6px 14px; }
+.btn-lg { font-size: 1.1rem; padding: 14px 28px; }
+.btn-full { width: 100%; padding: 12px; }
+
+.btn-primary {
+  background: var(--accent);
+  border-color: var(--accent-dark);
+  color: var(--accent-text);
+  box-shadow: 0 4px 0 var(--accent-dark);
+}
+
+.btn-primary:hover:not(:disabled) {
+  filter: brightness(1.05);
+}
+
+.btn-danger {
+  background: var(--danger);
+  border-color: var(--danger-dark);
+  color: #1c1708;
+  box-shadow: 0 4px 0 var(--danger-dark);
+}
+
+.btn-ghost {
+  background: var(--surface-elevated);
+  border-color: var(--border-strong);
+  color: var(--text);
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.28);
+}
+
+.form-error {
+  margin: 0;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #fecdd3;
+}
+
+.form-saved {
+  margin: 0;
+  font-size: 0.88rem;
+  font-weight: 800;
+  color: var(--yes);
+  text-align: center;
+}
+/* === [CSS BLOCK 5: FORMS AND BUTTONS] END === */
+
+/* === [CSS BLOCK 6: CALENDAR AND TIME SLOTS] START === */
 .calendar {
   background: var(--surface-elevated);
   border: 2px solid var(--border);
@@ -312,6 +451,10 @@ select:focus {
   justify-content: space-between;
   align-items: center;
   margin-bottom: 10px;
+}
+
+.calendar-nav-center {
+  justify-content: center;
 }
 
 .calendar-title {
@@ -354,10 +497,6 @@ select:focus {
   border-color: var(--accent);
 }
 
-.cal-day-active {
-  border-color: var(--accent);
-}
-
 .cal-day-selected {
   background: var(--accent);
   border-color: var(--accent-dark);
@@ -376,6 +515,22 @@ select:focus {
 .cal-day-disabled .cal-num {
   text-decoration: line-through;
   text-decoration-thickness: 1.5px;
+}
+
+.cal-month-tag {
+  position: absolute;
+  top: 2px;
+  left: 4px;
+  font-size: 0.58rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  color: var(--accent);
+  line-height: 1;
+}
+
+.cal-day-selected .cal-month-tag {
+  color: var(--accent-text);
 }
 
 .vote-badge {
@@ -398,7 +553,6 @@ select:focus {
   color: var(--accent-text);
 }
 
-/* Time slots */
 .slots-grid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
@@ -434,7 +588,6 @@ select:focus {
   background: rgba(255, 255, 255, 0.08);
 }
 
-/* Toggle Switch */
 .toggle-row {
   display: flex;
   justify-content: space-between;
@@ -479,81 +632,27 @@ select:focus {
 .switch-on .switch-knob {
   background: var(--accent-text);
 }
+/* === [CSS BLOCK 6: CALENDAR AND TIME SLOTS] END === */
 
-/* Pill Buttons (Nintendo style) */
-.btn {
-  border: 2px solid transparent;
-  border-radius: 999px;
-  font-family: "Fredoka", "Nunito", sans-serif;
-  font-weight: 600;
-  cursor: pointer;
-  font-size: 0.96rem;
-  padding: 10px 18px;
-  transition: transform 0.1s ease, filter 0.15s ease;
-}
-
-.btn:active:not(:disabled),
-.seg-btn:active,
-.slot-btn:active,
-.cal-day:active:not(:disabled) {
-  transform: translateY(2px);
-}
-
-.btn:disabled { opacity: 0.55; cursor: not-allowed; }
-.btn-sm { font-size: 0.82rem; padding: 6px 14px; }
-.btn-full { width: 100%; padding: 12px; }
-
-.btn-primary {
-  background: var(--accent);
-  border-color: var(--accent-dark);
-  color: var(--accent-text);
-  box-shadow: 0 4px 0 var(--accent-dark);
-}
-
-.btn-primary:hover:not(:disabled) {
-  filter: brightness(1.05);
-}
-
-.btn-danger {
-  background: var(--danger);
-  border-color: var(--danger-dark);
-  color: #1c1708;
-  box-shadow: 0 4px 0 var(--danger-dark);
-}
-
-.btn-ghost {
-  background: var(--surface-elevated);
-  border-color: var(--border-strong);
-  color: var(--text);
-  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.28);
-}
-
-.form-error {
-  margin: 0;
-  font-size: 0.85rem;
-  font-weight: 700;
-  color: #fecdd3;
-}
-
-/* Guest table */
+/* === [CSS BLOCK 7: GUEST TABLE AND CONFIRM POPUP] START === */
 .table-wrap { overflow-x: auto; }
+
 .guest-table {
   width: 100%;
   border-collapse: collapse;
   font-size: 0.88rem;
-  min-width: 440px;
 }
 
 .guest-table th,
 .guest-table td {
   text-align: left;
-  padding: 10px 8px;
+  padding: 10px 7px;
   border-bottom: 1px solid var(--border);
   vertical-align: top;
 }
 
 .guest-table th {
-  font-size: 0.74rem;
+  font-size: 0.72rem;
   font-weight: 800;
   text-transform: uppercase;
   color: var(--text-muted);
@@ -567,16 +666,16 @@ select:focus {
 .conflict-tag {
   display: inline-block;
   margin-top: 3px;
-  font-size: 0.72rem;
+  font-size: 0.7rem;
   font-weight: 700;
   color: #fecdd3;
 }
 
 .status-pill {
   display: inline-block;
-  padding: 3px 10px;
+  padding: 3px 9px;
   border-radius: 999px;
-  font-size: 0.75rem;
+  font-size: 0.74rem;
   font-weight: 800;
 }
 
@@ -585,7 +684,72 @@ select:focus {
 .cell-list, .cell-note { color: var(--text-muted); }
 .empty-state { margin: 4px 0 0; color: var(--text-muted); font-size: 0.9rem; }
 
-/* Host panel & history */
+.guest-delete-cell {
+  white-space: nowrap;
+  text-align: right !important;
+}
+
+.guest-delete-wrap {
+  display: flex;
+  gap: 4px;
+  justify-content: flex-end;
+}
+
+.guest-delete-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  border: 1.5px solid var(--border-strong);
+  background: transparent;
+  color: var(--danger);
+  font-size: 0.82rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.guest-delete-btn:hover:not(:disabled) {
+  border-color: var(--danger);
+  background: var(--danger-soft);
+}
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.72);
+  backdrop-filter: blur(4px);
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+}
+
+.modal-card {
+  width: 100%;
+  max-width: 400px;
+  text-align: center;
+  border-color: var(--accent);
+}
+
+.modal-title {
+  font-size: 1.3rem;
+  margin: 0 0 8px;
+}
+
+.modal-text {
+  margin: 0 0 18px;
+  font-size: 0.94rem;
+  color: var(--text-muted);
+}
+
+.modal-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+/* === [CSS BLOCK 7: GUEST TABLE AND CONFIRM POPUP] END === */
+
+/* === [CSS BLOCK 8: HOST PANEL, ARCHIVE, AND EMPTY STATE] START === */
 .host-toggle {
   width: 100%;
   background: transparent;
@@ -605,6 +769,12 @@ select:focus {
   margin-top: 14px;
   padding-top: 14px;
   border-top: 2px dashed var(--border);
+}
+
+.host-settings-inner {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: none;
 }
 
 .host-row {
@@ -637,7 +807,95 @@ select:focus {
   font-size: 0.85rem;
 }
 
-/* Photo card */
+.history-item-btn {
+  width: 100%;
+  text-align: left;
+  color: var(--text);
+  font-family: inherit;
+  cursor: pointer;
+  transition: border-color 0.15s ease, transform 0.1s ease;
+}
+
+.history-item-btn:hover {
+  border-color: var(--accent);
+}
+
+.history-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  align-items: flex-start;
+}
+
+.history-detail > * { width: 100%; }
+.history-detail > button { width: auto; }
+
+.history-detail-head h3 {
+  margin: 0 0 4px;
+  font-family: "Fredoka", sans-serif;
+  font-size: 1.3rem;
+}
+
+.history-photo {
+  display: block;
+  width: 100%;
+  max-height: 260px;
+  object-fit: cover;
+}
+
+.history-record-box {
+  padding: 14px;
+  border-radius: 14px;
+  background: var(--surface-elevated);
+  border: 2px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.history-textarea {
+  width: 100%;
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  padding: 10px 14px;
+  border-radius: 14px;
+  border: 2px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  resize: vertical;
+  outline: none;
+}
+
+.history-textarea:focus { border-color: var(--accent); }
+
+.app-shell-empty {
+  display: flex !important;
+  flex-direction: column;
+  max-width: 720px !important;
+}
+
+.empty-outing-card {
+  text-align: center;
+  padding: 36px 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+.empty-outing-title {
+  margin: 0;
+  font-size: 1.5rem;
+}
+
+.new-outing-form {
+  width: 100%;
+  text-align: left;
+}
+/* === [CSS BLOCK 8: HOST PANEL, ARCHIVE, AND EMPTY STATE] END === */
+
+/* === [CSS BLOCK 9: PHOTO CARD AND GUEST INSTRUCTIONS] START === */
 .sr-only {
   position: absolute;
   width: 1px;
@@ -647,7 +905,19 @@ select:focus {
   white-space: nowrap;
 }
 
-.photo-actions { display: flex; gap: 6px; }
+.photo-card {
+  padding: 14px;
+}
+
+.photo-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.photo-actions-bottom {
+  margin-top: 10px;
+  justify-content: flex-end;
+}
 
 .photo-frame {
   border-radius: 16px;
@@ -698,7 +968,57 @@ select:focus {
   line-height: 40px;
 }
 
-/* Wide desktop layout */
+.instructions-card {
+  padding: 14px 18px;
+  border-radius: 999px;
+}
+
+.instructions-card:has(.instructions-list) {
+  border-radius: var(--radius);
+}
+
+.instructions-toggle {
+  width: 100%;
+  background: transparent;
+  border: none;
+  color: var(--accent);
+  font-family: "Fredoka", sans-serif;
+  font-size: 1.05rem;
+  font-weight: 600;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 2px 4px;
+  cursor: pointer;
+}
+
+.instructions-arrow {
+  display: inline-block;
+  font-size: 1.15rem;
+  transition: transform 0.18s ease;
+}
+
+.instructions-arrow-open {
+  transform: rotate(180deg);
+}
+
+.instructions-list {
+  margin: 12px 0 4px;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 0.9rem;
+  line-height: 1.45;
+  color: var(--text-muted);
+}
+
+.instructions-list strong {
+  color: var(--text);
+}
+/* === [CSS BLOCK 9: PHOTO CARD AND GUEST INSTRUCTIONS] END === */
+
+/* === [CSS BLOCK 10: DESKTOP AND MOBILE LAYOUT] START === */
 @media (min-width: 960px) {
   .app-shell {
     max-width: 1440px;
@@ -725,7 +1045,6 @@ select:focus {
   }
 }
 
-/* Mobile ordering: photo card at bottom */
 @media (max-width: 959px) {
   .app-shell {
     display: flex;
@@ -737,245 +1056,19 @@ select:focus {
     display: contents;
   }
 
+  .col-left > .connection-banner { order: 0; }
   .col-left > .summary-card { order: 1; }
   .col-left > .conflict-banner { order: 2; }
   .col-right { order: 3; }
-  .col-left > .card:not(.summary-card):not(.conflict-banner):not(.photo-card):not(.host-card) { order: 4; }
+  .col-left > .guest-table-card { order: 4; }
   .col-left > .host-card { order: 5; }
   .col-left > .photo-card { order: 6; margin-top: 4px; }
+  .col-left > .instructions-card { order: 7; }
 }
 
 @media (max-width: 480px) {
   .host-row { grid-template-columns: 1fr; }
+  .guest-table th,
+  .guest-table td { padding: 8px 5px; font-size: 0.82rem; }
 }
-
-/* Summary X button & archive confirm */
-.summary-title-group {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-}
-
-.summary-x-btn {
-  flex-shrink: 0;
-  width: 34px;
-  height: 34px;
-  border-radius: 999px;
-  border: 2px solid var(--border-strong);
-  background: var(--surface-elevated);
-  color: var(--danger);
-  font-size: 1rem;
-  font-weight: 800;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: transform 0.1s ease, border-color 0.15s ease;
-}
-
-.summary-x-btn:hover:not(:disabled) {
-  border-color: var(--danger);
-  background: var(--danger-soft);
-}
-
-.archive-confirm-bar {
-  margin-top: 12px;
-  padding: 12px 14px;
-  border-radius: 14px;
-  border: 2px solid var(--danger);
-  background: var(--danger-soft);
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: 10px;
-  font-size: 0.9rem;
-}
-
-.archive-confirm-actions {
-  display: flex;
-  gap: 8px;
-}
-
-/* Empty outings state */
-.app-shell-empty {
-  display: flex !important;
-  flex-direction: column;
-  max-width: 720px !important;
-}
-
-.empty-outing-card {
-  text-align: center;
-  padding: 36px 24px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 14px;
-}
-
-.empty-outing-title {
-  margin: 0;
-  font-size: 1.5rem;
-}
-
-.btn-lg {
-  font-size: 1.1rem;
-  padding: 14px 28px;
-}
-
-.new-outing-form {
-  width: 100%;
-  text-align: left;
-}
-
-/* Prominent "+ Make a New Guest" & big centered Editing header */
-.rsvp-new-guest-btn {
-  font-size: 1.05rem;
-  padding: 13px 18px;
-  margin-bottom: 14px;
-}
-
-.rsvp-mode-banner {
-  text-align: center;
-  padding: 12px 14px;
-  margin-bottom: 16px;
-  border-radius: 16px;
-  border: 2px solid var(--border);
-  background: var(--surface-elevated);
-}
-
-.rsvp-mode-editing {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-}
-
-.rsvp-mode-sub {
-  display: block;
-  font-size: 0.78rem;
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--accent);
-  margin-bottom: 2px;
-}
-
-.rsvp-mode-title {
-  margin: 0;
-  font-size: 1.65rem;
-  font-weight: 700;
-  line-height: 1.2;
-}
-
-.form-saved {
-  margin: 0;
-  font-size: 0.88rem;
-  font-weight: 800;
-  color: var(--yes);
-  text-align: center;
-}
-
-/* Host delete guest button */
-.guest-delete-cell {
-  white-space: nowrap;
-  text-align: right !important;
-}
-
-.guest-delete-wrap {
-  display: flex;
-  gap: 4px;
-  justify-content: flex-end;
-}
-
-.guest-delete-btn {
-  width: 28px;
-  height: 28px;
-  border-radius: 999px;
-  border: 1.5px solid var(--border-strong);
-  background: transparent;
-  color: var(--danger);
-  font-size: 0.82rem;
-  font-weight: 800;
-  cursor: pointer;
-}
-
-.guest-delete-btn:hover:not(:disabled) {
-  border-color: var(--danger);
-  background: var(--danger-soft);
-}
-
-/* Clickable history archive & View Mode */
-.host-settings-inner {
-  margin-top: 0;
-  padding-top: 0;
-  border-top: none;
-}
-
-.history-item-btn {
-  width: 100%;
-  text-align: left;
-  color: var(--text);
-  font-family: inherit;
-  cursor: pointer;
-  transition: border-color 0.15s ease, transform 0.1s ease;
-}
-
-.history-item-btn:hover {
-  border-color: var(--accent);
-}
-
-.history-detail {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  align-items: flex-start;
-}
-
-.history-detail > * {
-  width: 100%;
-}
-
-.history-detail > button {
-  width: auto;
-}
-
-.history-detail-head h3 {
-  margin: 0 0 4px;
-  font-family: "Fredoka", sans-serif;
-  font-size: 1.3rem;
-}
-
-.history-photo {
-  display: block;
-  width: 100%;
-  max-height: 260px;
-  object-fit: cover;
-}
-
-.history-record-box {
-  padding: 14px;
-  border-radius: 14px;
-  background: var(--surface-elevated);
-  border: 2px solid var(--border);
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.history-textarea {
-  width: 100%;
-  font-family: inherit;
-  font-size: 15px;
-  font-weight: 600;
-  padding: 10px 14px;
-  border-radius: 14px;
-  border: 2px solid var(--border);
-  background: var(--surface);
-  color: var(--text);
-  resize: vertical;
-  outline: none;
-}
-
-.history-textarea:focus {
-  border-color: var(--accent);
-}
+/* === [CSS BLOCK 10: DESKTOP AND MOBILE LAYOUT] END === */

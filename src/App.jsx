@@ -1,3 +1,4 @@
+// === [APP BLOCK 1: IMPORTS] START ===
 import React, { useEffect, useMemo, useState } from "react";
 import {
   collection,
@@ -22,12 +23,15 @@ import RsvpForm from "./components/RsvpForm";
 import GuestTable from "./components/GuestTable";
 import HostPanel from "./components/HostPanel";
 import PhotoCard from "./components/PhotoCard";
+import InstructionsCard from "./components/InstructionsCard";
 
 const genId = () =>
   crypto?.randomUUID
     ? crypto.randomUUID()
     : `id_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
+// === [APP BLOCK 1: IMPORTS] END ===
 
+// === [APP BLOCK 2: STATE AND FIREBASE LISTENERS] START ===
 export default function App() {
   const isHost = useMemo(() => {
     const params = new URLSearchParams(window.location.search);
@@ -50,14 +54,12 @@ export default function App() {
   });
   const [rsvps, setRsvps] = useState([]);
   const [history, setHistory] = useState([]);
-  // Always start in New Guest mode when opening the link
   const [editingId, setEditingId] = useState(null);
   const [saving, setSaving] = useState(false);
   const [hostBusy, setHostBusy] = useState(false);
   const [copied, setCopied] = useState(false);
   const [statusError, setStatusError] = useState("");
 
-  // New Outing creation form (shown when there are no active outings)
   const [showNewOutingForm, setShowNewOutingForm] = useState(false);
   const [newTitle, setNewTitle] = useState("");
   const [newStart, setNewStart] = useState(initialRange.dateRangeStart);
@@ -125,7 +127,9 @@ export default function App() {
     () => rsvps.find((r) => r.id === editingId) || null,
     [rsvps, editingId]
   );
+// === [APP BLOCK 2: STATE AND FIREBASE LISTENERS] END ===
 
+// === [APP BLOCK 3: DATABASE ACTIONS] START ===
   const handleSubmitRsvp = async (payload) => {
     if (!db) return false;
     setSaving(true);
@@ -289,7 +293,9 @@ export default function App() {
       setHostBusy(false);
     }
   };
+// === [APP BLOCK 3: DATABASE ACTIONS] END ===
 
+// === [APP BLOCK 4: EMPTY OUTING VIEW] START ===
   if (!isFirebaseConfigured) {
     return (
       <main className="app-shell">
@@ -305,7 +311,7 @@ export default function App() {
     return (
       <main className="app-shell app-shell-empty">
         {statusError && (
-          <div className="card conflict-banner">
+          <div className="card connection-banner">
             <strong>Connection Notice:</strong> {statusError}
           </div>
         )}
@@ -375,7 +381,7 @@ export default function App() {
               <div className="toggle-row">
                 <div>
                   <div className="toggle-title">Include Time Slots</div>
-                  <div className="hint">Turn off if you only need days</div>
+                  <div className="hint">Turn off if you only need dates</div>
                 </div>
                 <button
                   type="button"
@@ -438,12 +444,14 @@ export default function App() {
       </main>
     );
   }
+// === [APP BLOCK 4: EMPTY OUTING VIEW] END ===
 
+// === [APP BLOCK 5: MAIN PAGE LAYOUT] START ===
   return (
     <main className="app-shell">
       <div className="col-left">
         {statusError && (
-          <div className="card conflict-banner">
+          <div className="card connection-banner">
             <strong>Connection Notice:</strong> {statusError}
           </div>
         )}
@@ -508,6 +516,7 @@ export default function App() {
           onSaveImage={(imageUrl) => updateEventDoc({ imageUrl })}
           onRemoveImage={() => updateEventDoc({ imageUrl: "" })}
         />
+        {!isHost && <InstructionsCard />}
       </div>
       <div className="col-right">
         <RsvpForm
@@ -522,3 +531,4 @@ export default function App() {
     </main>
   );
 }
+// === [APP BLOCK 5: MAIN PAGE LAYOUT] END ===
