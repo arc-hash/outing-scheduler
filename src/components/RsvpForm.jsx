@@ -31,11 +31,11 @@ function formatRangeHeader(startDate, endDate) {
   }
   const sameYear = startDate.getFullYear() === endDate.getFullYear();
   if (sameYear) {
-    return `${SHORT_MONTH_TAGS[startDate.getMonth()]} – ${
+    return `${SHORT_MONTH_TAGS[startDate.getMonth()]} \u2013 ${
       SHORT_MONTH_TAGS[endDate.getMonth()]
     } ${startDate.getFullYear()}`;
   }
-  return `${SHORT_MONTH_TAGS[startDate.getMonth()]} ${startDate.getFullYear()} – ${
+  return `${SHORT_MONTH_TAGS[startDate.getMonth()]} ${startDate.getFullYear()} \u2013 ${
     SHORT_MONTH_TAGS[endDate.getMonth()]
   } ${endDate.getFullYear()}`;
 }

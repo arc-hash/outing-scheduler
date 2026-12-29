@@ -1,6 +1,10 @@
 // === [TABLE BLOCK 1: IMPORTS AND STATE] START ===
 import React, { useState } from "react";
-import { formatCompactDates, formatSlotLabel } from "../utils/scheduleLogic";
+import {
+  formatCompactDates,
+  formatSlotLabel,
+  getManilaTodayIso,
+} from "../utils/scheduleLogic";
 
 export default function GuestTable({
   rsvps,
@@ -13,6 +17,7 @@ export default function GuestTable({
 }) {
   const [confirmDeleteId, setConfirmDeleteId] = useState(null);
   const [pendingEditGuest, setPendingEditGuest] = useState(null);
+  const todayIso = getManilaTodayIso();
 
   const handleRowTap = (guest) => {
     if (guest.id === editingId) return;
@@ -55,6 +60,9 @@ export default function GuestTable({
                   const isEditing = g.id === editingId;
                   const isConflict = schedule.conflictingGuestIds.has(g.id);
                   const isConfirming = confirmDeleteId === g.id;
+                  const futureDates = (g.availableDates || []).filter(
+                    (d) => d >= todayIso
+                  );
 
                   return (
                     <tr
@@ -81,17 +89,17 @@ export default function GuestTable({
                       </td>
                       <td className="cell-list">
                         {g.status === "yes"
-                          ? formatCompactDates(g.availableDates)
-                          : "—"}
+                          ? formatCompactDates(futureDates)
+                          : "\u2014"}
                       </td>
                       {schedule.includeTime && (
                         <td className="cell-list">
                           {g.status === "yes" && g.availableSlots?.length
                             ? g.availableSlots.map(formatSlotLabel).join(", ")
-                            : "—"}
+                            : "\u2014"}
                         </td>
                       )}
-                      <td className="cell-note">{g.note || "—"}</td>
+                      <td className="cell-note">{g.note || "\u2014"}</td>
                       {isHost && (
                         <td
                           className="guest-delete-cell"
@@ -127,7 +135,7 @@ export default function GuestTable({
                               disabled={busy}
                               onClick={() => setConfirmDeleteId(g.id)}
                             >
-                              ✕
+                              &times;
                             </button>
                           )}
                         </td>

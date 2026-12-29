@@ -10,6 +10,8 @@ export default function SummaryCard({
   copied,
   onCopyLink,
   onArchiveOuting,
+  onGoHome,
+  goHomeLabel = "Gallery",
 }) {
   const [confirmArchive, setConfirmArchive] = useState(false);
 
@@ -21,7 +23,19 @@ export default function SummaryCard({
 
   return (
     <section className="card summary-card">
-      {/* === [SUMMARY BLOCK 2: TITLE AND ARCHIVE X] START === */}
+      {/* === [SUMMARY BLOCK 2: TITLE, HOST BACK BUTTON, AND ARCHIVE X] START === */}
+      {isHost && onGoHome && (
+        <div className="summary-host-nav">
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            onClick={onGoHome}
+          >
+            &larr; {goHomeLabel}
+          </button>
+        </div>
+      )}
+
       <div className="summary-header">
         <div className="summary-title-group">
           {isHost && (
@@ -33,7 +47,7 @@ export default function SummaryCard({
               disabled={busy}
               onClick={() => setConfirmArchive((v) => !v)}
             >
-              ✕
+              &times;
             </button>
           )}
           <h1>{event.title || "Untitled Outing"}</h1>
@@ -51,7 +65,7 @@ export default function SummaryCard({
       {isHost && confirmArchive && (
         <div className="archive-confirm-bar">
           <span>
-            Move <strong>{event.title || "this outing"}</strong> to archive?
+            Move <strong>{event.title || "this outing"}</strong> to Archive Folder?
           </span>
           <div className="archive-confirm-actions">
             <button
@@ -72,7 +86,7 @@ export default function SummaryCard({
           </div>
         </div>
       )}
-      {/* === [SUMMARY BLOCK 2: TITLE AND ARCHIVE X] END === */}
+      {/* === [SUMMARY BLOCK 2: TITLE, HOST BACK BUTTON, AND ARCHIVE X] END === */}
 
       {/* === [SUMMARY BLOCK 3: BEST MATCH AND COUNTS] START === */}
       <div
@@ -103,7 +117,7 @@ export default function SummaryCard({
               <span>{formatDisplayDate(schedule.activeDate)}</span>
               {schedule.includeTime && schedule.activeSlot && (
                 <>
-                  <span className="dot">•</span>
+                  <span className="dot">&bull;</span>
                   <span>{formatSlotLabel(schedule.activeSlot)}</span>
                 </>
               )}

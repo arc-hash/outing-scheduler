@@ -14,7 +14,7 @@ export default function InstructionsCard() {
       >
         <span>Instructions</span>
         <span className={`instructions-arrow ${open ? "instructions-arrow-open" : ""}`}>
-          ▾
+          &#9662;
         </span>
       </button>
 
@@ -30,7 +30,7 @@ export default function InstructionsCard() {
             <strong>Guest Responses</strong> and confirm it&apos;s you.
           </li>
           <li>
-            <strong>Check back often:</strong> Don&apos;t just set it and forget it—the
+            <strong>Check back often:</strong> Don&apos;t just set it and forget it&mdash;the
             date can change if someone has a conflict.
           </li>
           <li>

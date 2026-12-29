@@ -9,21 +9,32 @@ export const TIME_SLOTS = [
 ];
 
 const SLOT_LABELS = {
-  "09:00-10:00": "9–10 AM",
-  "11:00-12:00": "11 AM–12 PM",
-  "13:00-14:00": "1–2 PM",
-  "15:00-16:00": "3–4 PM",
-  "17:00-18:00": "5–6 PM",
-  "18:00-19:00": "6–7 PM",
+  "09:00-10:00": "9\u201310 AM",
+  "11:00-12:00": "11 AM\u201312 PM",
+  "13:00-14:00": "1\u20132 PM",
+  "15:00-16:00": "3\u20134 PM",
+  "17:00-18:00": "5\u20136 PM",
+  "18:00-19:00": "6\u20137 PM",
 };
 
 const SHORT_MONTHS = [
   "Jan.", "Feb.", "Mar.", "Apr.", "May", "Jun.",
   "Jul.", "Aug.", "Sep.", "Oct.", "Nov.", "Dec.",
 ];
+
+const RESERVED_SLUGS = new Set(["host", "api", "archive", "admin", "login"]);
 // === [LOGIC BLOCK 1: TIME SLOTS AND LABELS] END ===
 
-// === [LOGIC BLOCK 2: DATE RANGE AND FORMATTERS] START ===
+// === [LOGIC BLOCK 2: DATE RANGE, SLUGS, AND FORMATTERS] START ===
+export function getManilaTodayIso() {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Manila",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+}
+
 export function toIsoDate(date) {
   const y = date.getFullYear();
   const m = String(date.getMonth() + 1).padStart(2, "0");
@@ -32,7 +43,8 @@ export function toIsoDate(date) {
 }
 
 export function getDefaultRange() {
-  const start = new Date();
+  const [y, m, d] = getManilaTodayIso().split("-").map(Number);
+  const start = new Date(y, m - 1, d);
   start.setDate(start.getDate() + 1);
   const end = new Date(start);
   end.setDate(start.getDate() + 6);
@@ -42,8 +54,44 @@ export function getDefaultRange() {
   };
 }
 
+export function slugifyTitle(title) {
+  const cleaned = String(title || "")
+    .toLowerCase()
+    .replace(/['"`]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 48);
+  if (!cleaned || RESERVED_SLUGS.has(cleaned)) {
+    return cleaned ? `${cleaned}-outing` : "outing";
+  }
+  return cleaned;
+}
+
+export function getOutingSlug(outing) {
+  if (!outing) return "";
+  if (outing.slug) return outing.slug;
+  if (outing.id === "main-outing") {
+    return slugifyTitle(outing.title || "kct");
+  }
+  return outing.id || slugifyTitle(outing.title || "outing");
+}
+
+export function makeUniqueSlug(title, allOutings, ignoreId = null) {
+  const base = slugifyTitle(title);
+  const used = new Set(
+    (allOutings || [])
+      .filter((o) => o.id !== ignoreId)
+      .map((o) => getOutingSlug(o))
+  );
+  if (!used.has(base)) return base;
+  let counter = 2;
+  while (used.has(`${base}-${counter}`)) counter += 1;
+  return `${base}-${counter}`;
+}
+
 export function isDateInRange(iso, start, end) {
   if (!iso) return false;
+  if (iso < getManilaTodayIso()) return false;
   if (start && iso < start) return false;
   if (end && iso > end) return false;
   return true;
@@ -62,7 +110,7 @@ export function formatDisplayDate(isoDate) {
 
 // Formats ["2026-12-02", "2026-12-03", "2027-01-02"] -> "Dec. 2, 3, Jan. 2"
 export function formatCompactDates(isoDates) {
-  if (!isoDates || isoDates.length === 0) return "—";
+  if (!isoDates || isoDates.length === 0) return "\u2014";
   const unique = [...new Set(isoDates)].sort();
   const groups = [];
 
@@ -78,13 +126,13 @@ export function formatCompactDates(isoDates) {
     }
   }
 
-  if (groups.length === 0) return "—";
+  if (groups.length === 0) return "\u2014";
   return groups.map((g) => `${g.label} ${g.days.join(", ")}`).join(", ");
 }
 
 export function formatSlotLabel(slot) {
   if (!slot) return "TBD";
-  return SLOT_LABELS[slot] || slot.replace("-", "–");
+  return SLOT_LABELS[slot] || slot.replace("-", "\u2013");
 }
 
 function toMillis(ts) {
@@ -94,7 +142,7 @@ function toMillis(ts) {
   if (ts.seconds) return ts.seconds * 1000;
   return 0;
 }
-// === [LOGIC BLOCK 2: DATE RANGE AND FORMATTERS] END ===
+// === [LOGIC BLOCK 2: DATE RANGE, SLUGS, AND FORMATTERS] END ===
 
 // === [LOGIC BLOCK 3: SCHEDULE MATCH AND CONFLICTS] START ===
 export function computeScheduleState(event, rsvps) {

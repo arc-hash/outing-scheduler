@@ -1,4 +1,4 @@
-// === [APP BLOCK 1: IMPORTS] START ===
+// === [APP BLOCK 1: IMPORTS AND HELPERS] START ===
 import React, { useEffect, useMemo, useState } from "react";
 import {
   collection,
@@ -12,11 +12,21 @@ import {
 } from "firebase/firestore";
 import { db, EVENT_ID, isFirebaseConfigured } from "./firebase";
 import {
-  TIME_SLOTS,
+  GUEST_MAKERS,
+  clearHostSession,
+  getAccountDisplayName,
+  loadHostSession,
+  saveHostSession,
+} from "./utils/accounts";
+import {
   computeScheduleState,
-  formatSlotLabel,
-  getDefaultRange,
+  getOutingSlug,
+  makeUniqueSlug,
+  slugifyTitle,
 } from "./utils/scheduleLogic";
+import { DEFAULT_THEME_ID, applyThemeToDocument } from "./utils/themes";
+import GalleryHome from "./components/GalleryHome";
+import HostLogin from "./components/HostLogin";
 import SummaryCard from "./components/SummaryCard";
 import ConflictBanner from "./components/ConflictBanner";
 import RsvpForm from "./components/RsvpForm";
@@ -29,114 +39,395 @@ const genId = () =>
   crypto?.randomUUID
     ? crypto.randomUUID()
     : `id_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
-// === [APP BLOCK 1: IMPORTS] END ===
 
-// === [APP BLOCK 2: STATE AND FIREBASE LISTENERS] START ===
+function cleanPathname(rawPath) {
+  const trimmed = String(rawPath || "/").replace(/\/+$/, "");
+  return trimmed === "" ? "/" : trimmed;
+}
+
+function getTimestampMs(ts) {
+  if (!ts) return 0;
+  if (typeof ts === "number") return ts;
+  if (typeof ts.toMillis === "function") return ts.toMillis();
+  if (ts.seconds) return ts.seconds * 1000;
+  return 0;
+}
+// === [APP BLOCK 1: IMPORTS AND HELPERS] END ===
+
+// === [APP BLOCK 2: ROUTING, SESSION, AND OUTINGS LISTENER] START ===
 export default function App() {
-  const isHost = useMemo(() => {
-    const params = new URLSearchParams(window.location.search);
-    return params.get("host") === "1";
-  }, []);
+  const [pathname, setPathname] = useState(() =>
+    cleanPathname(window.location.pathname)
+  );
+  const [hostSession, setHostSession] = useState(() => loadHostSession());
+  const [galleryTab, setGalleryTab] = useState("mine");
+  const [viewingFriendId, setViewingFriendId] = useState(null);
+  const [makerNicknames, setMakerNicknames] = useState({});
 
-  const initialRange = useMemo(() => getDefaultRange(), []);
-  const [event, setEvent] = useState({
-    isActive: true,
-    title: "Weekend Group Outing",
-    defaultDate: initialRange.dateRangeStart,
-    dateRangeStart: initialRange.dateRangeStart,
-    dateRangeEnd: initialRange.dateRangeEnd,
-    includeTime: true,
-    defaultTimeSlot: TIME_SLOTS[2],
-    lockedDate: null,
-    lockedTimeSlot: null,
-    conflictResolvedAt: null,
-    imageUrl: "",
-  });
+  const [allOutings, setAllOutings] = useState([]);
+  const [outingsLoaded, setOutingsLoaded] = useState(false);
+  const [legacyHistory, setLegacyHistory] = useState([]);
+
   const [rsvps, setRsvps] = useState([]);
-  const [history, setHistory] = useState([]);
   const [editingId, setEditingId] = useState(null);
   const [saving, setSaving] = useState(false);
   const [hostBusy, setHostBusy] = useState(false);
   const [copied, setCopied] = useState(false);
   const [statusError, setStatusError] = useState("");
 
-  const [showNewOutingForm, setShowNewOutingForm] = useState(false);
-  const [newTitle, setNewTitle] = useState("");
-  const [newStart, setNewStart] = useState(initialRange.dateRangeStart);
-  const [newEnd, setNewEnd] = useState(initialRange.dateRangeEnd);
-  const [newIncludeTime, setNewIncludeTime] = useState(true);
-  const [newDefaultSlot, setNewDefaultSlot] = useState(TIME_SLOTS[2]);
+  const navigate = (nextPath, replace = false) => {
+    const clean = cleanPathname(nextPath);
+    if (replace) {
+      window.history.replaceState({}, "", clean);
+    } else {
+      window.history.pushState({}, "", clean);
+    }
+    setPathname(clean);
+    setEditingId(null);
+    window.scrollTo({ top: 0, behavior: "instant" });
+  };
 
   useEffect(() => {
+    const onPopState = () => setPathname(cleanPathname(window.location.pathname));
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
+
+  // Support old ?host=1 bookmarks by routing cleanly to /host or /
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("host") === "1") {
+      if (hostSession) {
+        navigate(pathname === "/host" ? "/" : pathname, true);
+      } else {
+        navigate("/host", true);
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Live listener for all outings in Firestore
+  useEffect(() => {
     if (!isFirebaseConfigured || !db) return;
-    const eventRef = doc(db, "events", EVENT_ID);
-    const unsubEvent = onSnapshot(
-      eventRef,
+
+    const unsubEvents = onSnapshot(
+      collection(db, "events"),
       (snap) => {
-        if (snap.exists()) {
-          setEvent((p) => ({ ...p, ...snap.data() }));
-        } else {
-          setDoc(
-            eventRef,
-            {
-              isActive: true,
-              title: "Weekend Group Outing",
-              defaultDate: initialRange.dateRangeStart,
-              dateRangeStart: initialRange.dateRangeStart,
-              dateRangeEnd: initialRange.dateRangeEnd,
-              includeTime: true,
-              defaultTimeSlot: TIME_SLOTS[2],
-              lockedDate: null,
-              lockedTimeSlot: null,
-              conflictResolvedAt: null,
-              imageUrl: "",
-              updatedAt: serverTimestamp(),
-            },
-            { merge: true }
-          ).catch(() => {});
-        }
+        const list = snap.docs.map((d) => {
+          const data = d.data() || {};
+          return {
+            id: d.id,
+            ownerId: data.ownerId || "admin",
+            ...data,
+          };
+        });
+        list.sort(
+          (a, b) =>
+            getTimestampMs(b.createdAt || b.updatedAt) -
+            getTimestampMs(a.createdAt || a.updatedAt)
+        );
+        setAllOutings(list);
+        setOutingsLoaded(true);
       },
-      (e) => setStatusError(e.message)
+      (e) => {
+        setStatusError(e.message);
+        setOutingsLoaded(true);
+      }
     );
 
-    const unsubRsvps = onSnapshot(
-      query(collection(db, "events", EVENT_ID, "rsvps"), orderBy("updatedAt", "desc")),
-      (snap) => setRsvps(snap.docs.map((d) => ({ id: d.id, ...d.data() }))),
-      (e) => setStatusError(e.message)
-    );
+    return () => unsubEvents();
+  }, []);
 
-    const unsubHistory = onSnapshot(
+  // Admin-only: load legacy archive items and Guest Maker nicknames
+  useEffect(() => {
+    if (!isFirebaseConfigured || !db || hostSession?.role !== "admin") {
+      setLegacyHistory([]);
+      setMakerNicknames({});
+      return;
+    }
+
+    const unsubLegacy = onSnapshot(
       query(
         collection(db, "events", EVENT_ID, "history"),
         orderBy("archivedAt", "desc")
       ),
-      (snap) => setHistory(snap.docs.map((d) => ({ id: d.id, ...d.data() }))),
+      (snap) => {
+        setLegacyHistory(
+          snap.docs.map((d) => ({
+            id: d.id,
+            archiveKey: `legacy_${d.id}`,
+            source: "legacy",
+            ownerId: "admin",
+            ...d.data(),
+          }))
+        );
+      },
+      () => {}
+    );
+
+    const unsubProfiles = onSnapshot(
+      doc(db, "events", EVENT_ID, "meta", "hostProfiles"),
+      (snap) => {
+        if (snap.exists()) {
+          setMakerNicknames(snap.data()?.nicknames || {});
+        } else {
+          setMakerNicknames({});
+        }
+      },
       () => {}
     );
 
     return () => {
-      unsubEvent();
-      unsubRsvps();
-      unsubHistory();
+      unsubLegacy();
+      unsubProfiles();
     };
-  }, [initialRange]);
+  }, [hostSession?.role]);
 
-  const isActive = event.isActive !== false;
-  const schedule = useMemo(() => computeScheduleState(event, rsvps), [event, rsvps]);
+  const routeSlug = useMemo(() => {
+    if (pathname === "/" || pathname === "/host") return "";
+    return decodeURIComponent(pathname.slice(1)).toLowerCase();
+  }, [pathname]);
+
+  const currentOuting = useMemo(() => {
+    if (!routeSlug) return null;
+    return (
+      allOutings.find((o) => {
+        const slug = getOutingSlug(o).toLowerCase();
+        return (
+          slug === routeSlug ||
+          o.id.toLowerCase() === routeSlug ||
+          slugifyTitle(o.title || "") === routeSlug
+        );
+      }) || null
+    );
+  }, [allOutings, routeSlug]);
+
+  // Apply the active outing's color theme (or default Golden Honey on gallery/login)
+  useEffect(() => {
+    if (currentOuting && !currentOuting.isArchived && currentOuting.isActive !== false) {
+      applyThemeToDocument(currentOuting.themeId || DEFAULT_THEME_ID);
+    } else {
+      applyThemeToDocument(DEFAULT_THEME_ID);
+    }
+  }, [currentOuting?.id, currentOuting?.themeId, currentOuting?.isArchived, currentOuting?.isActive]);
+
+  // Listen to RSVPs for the currently viewed outing
+  useEffect(() => {
+    if (!isFirebaseConfigured || !db || !currentOuting?.id) {
+      setRsvps([]);
+      return;
+    }
+
+    const unsubRsvps = onSnapshot(
+      query(
+        collection(db, "events", currentOuting.id, "rsvps"),
+        orderBy("updatedAt", "desc")
+      ),
+      (snap) => setRsvps(snap.docs.map((d) => ({ id: d.id, ...d.data() }))),
+      (e) => setStatusError(e.message)
+    );
+
+    return () => unsubRsvps();
+  }, [currentOuting?.id]);
+// === [APP BLOCK 2: ROUTING, SESSION, AND OUTINGS LISTENER] END ===
+
+// === [APP BLOCK 3: PERMISSIONS AND FILTERED LISTS] START ===
+  const targetOwnerId = useMemo(() => {
+    if (!hostSession) return "admin";
+    if (hostSession.role === "admin" && viewingFriendId) {
+      return viewingFriendId;
+    }
+    return hostSession.id;
+  }, [hostSession, viewingFriendId]);
+
+  const activeGalleryOutings = useMemo(() => {
+    return allOutings.filter((o) => {
+      const archived = o.isArchived === true || o.isActive === false;
+      if (archived) return false;
+      return (o.ownerId || "admin") === targetOwnerId;
+    });
+  }, [allOutings, targetOwnerId]);
+
+  const archivedGalleryOutings = useMemo(() => {
+    if (!hostSession) return [];
+    const fromEvents = allOutings
+      .filter((o) => {
+        const archived = o.isArchived === true || o.isActive === false;
+        if (!archived) return false;
+        return (o.ownerId || "admin") === targetOwnerId;
+      })
+      .map((o) => ({
+        id: o.id,
+        archiveKey: `event_${o.id}`,
+        source: "event",
+        title: o.title || "Untitled Outing",
+        themeId: o.themeId || DEFAULT_THEME_ID,
+        imageUrl: o.imageUrl || "",
+        finalDate: o.finalDate || o.lockedDate || o.dateRangeStart || "",
+        finalTimeSlot: o.finalTimeSlot || o.lockedTimeSlot || "",
+        actualDate: o.actualDate || "",
+        outingNote: o.outingNote || "",
+        counts: o.archivedCounts || { yes: 0, cant: 0, total: 0 },
+        rsvps: o.archivedRsvps || [],
+        archivedAt: o.archivedAt || o.updatedAt,
+      }));
+
+    const includeLegacy = hostSession.role === "admin" && targetOwnerId === "admin";
+    const combined = includeLegacy ? [...fromEvents, ...legacyHistory] : fromEvents;
+
+    combined.sort(
+      (a, b) => getTimestampMs(b.archivedAt) - getTimestampMs(a.archivedAt)
+    );
+    return combined;
+  }, [allOutings, legacyHistory, hostSession, targetOwnerId]);
+
+  const makerStats = useMemo(() => {
+    if (hostSession?.role !== "admin") return {};
+    const stats = {};
+    for (const maker of GUEST_MAKERS) {
+      const owned = allOutings.filter((o) => (o.ownerId || "admin") === maker.id);
+      const active = owned.filter(
+        (o) => o.isArchived !== true && o.isActive !== false
+      );
+      const archived = owned.filter(
+        (o) => o.isArchived === true || o.isActive === false
+      );
+      stats[maker.id] = {
+        activeCount: active.length,
+        archivedCount: archived.length,
+        latestTitle: active[0]?.title || "",
+      };
+    }
+    return stats;
+  }, [allOutings, hostSession?.role]);
+
+  const canHostCurrentOuting = useMemo(() => {
+    if (!hostSession || !currentOuting) return false;
+    if (hostSession.role === "admin") return true;
+    return (currentOuting.ownerId || "admin") === hostSession.id;
+  }, [hostSession, currentOuting]);
+
+  const schedule = useMemo(
+    () => computeScheduleState(currentOuting || {}, rsvps),
+    [currentOuting, rsvps]
+  );
+
   const editingRsvp = useMemo(
     () => rsvps.find((r) => r.id === editingId) || null,
     [rsvps, editingId]
   );
-// === [APP BLOCK 2: STATE AND FIREBASE LISTENERS] END ===
 
-// === [APP BLOCK 3: DATABASE ACTIONS] START ===
+  const backToGalleryLabel = useMemo(() => {
+    if (hostSession?.role === "admin" && viewingFriendId) {
+      return getAccountDisplayName(viewingFriendId, makerNicknames);
+    }
+    return "Gallery";
+  }, [hostSession?.role, viewingFriendId, makerNicknames]);
+// === [APP BLOCK 3: PERMISSIONS AND FILTERED LISTS] END ===
+
+// === [APP BLOCK 4: DATABASE ACTIONS] START ===
+  const handleLoginSuccess = (account) => {
+    saveHostSession(account);
+    setHostSession(account);
+    setGalleryTab("mine");
+    setViewingFriendId(null);
+    navigate("/", true);
+  };
+
+  const handleLogout = () => {
+    clearHostSession();
+    setHostSession(null);
+    setGalleryTab("mine");
+    setViewingFriendId(null);
+    setMakerNicknames({});
+    navigate("/", true);
+  };
+
+  const handleChangeTab = (nextTab) => {
+    setGalleryTab(nextTab);
+    setViewingFriendId(null);
+  };
+
+  const handleSelectFriend = (makerId) => {
+    setGalleryTab("friends");
+    setViewingFriendId(makerId);
+  };
+
+  const handleSaveNickname = async (makerId, nickname) => {
+    if (!db || hostSession?.role !== "admin") return false;
+    setHostBusy(true);
+    setStatusError("");
+    try {
+      await setDoc(
+        doc(db, "events", EVENT_ID, "meta", "hostProfiles"),
+        {
+          nicknames: { [makerId]: nickname },
+          updatedAt: serverTimestamp(),
+        },
+        { merge: true }
+      );
+      return true;
+    } catch (e) {
+      setStatusError(e.message);
+      return false;
+    } finally {
+      setHostBusy(false);
+    }
+  };
+
+  const handleCreateOuting = async ({
+    title,
+    dateRangeStart,
+    dateRangeEnd,
+    includeTime,
+    defaultTimeSlot,
+    themeId,
+  }) => {
+    if (!db || !hostSession) return false;
+    setHostBusy(true);
+    setStatusError("");
+    try {
+      const slug = makeUniqueSlug(title, allOutings);
+      await setDoc(doc(db, "events", slug), {
+        ownerId: hostSession.id,
+        slug,
+        themeId: themeId || DEFAULT_THEME_ID,
+        isActive: true,
+        isArchived: false,
+        title,
+        dateRangeStart,
+        dateRangeEnd,
+        defaultDate: dateRangeStart,
+        includeTime,
+        defaultTimeSlot,
+        imageUrl: "",
+        lockedDate: null,
+        lockedTimeSlot: null,
+        conflictResolvedAt: null,
+        actualDate: "",
+        outingNote: "",
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      setViewingFriendId(null);
+      setGalleryTab("mine");
+      navigate(`/${slug}`);
+      return true;
+    } catch (e) {
+      setStatusError(e.message);
+      return false;
+    } finally {
+      setHostBusy(false);
+    }
+  };
+
   const handleSubmitRsvp = async (payload) => {
-    if (!db) return false;
+    if (!db || !currentOuting?.id) return false;
     setSaving(true);
     setStatusError("");
     try {
       const id = payload.id || genId();
-      await setDoc(doc(db, "events", EVENT_ID, "rsvps", id), {
+      await setDoc(doc(db, "events", currentOuting.id, "rsvps", id), {
         name: payload.name,
         status: payload.status,
         availableDates: payload.availableDates,
@@ -155,11 +446,11 @@ export default function App() {
   };
 
   const handleDeleteGuest = async (guestId) => {
-    if (!db) return;
+    if (!db || !currentOuting?.id) return;
     setHostBusy(true);
     setStatusError("");
     try {
-      await deleteDoc(doc(db, "events", EVENT_ID, "rsvps", guestId));
+      await deleteDoc(doc(db, "events", currentOuting.id, "rsvps", guestId));
       if (editingId === guestId) setEditingId(null);
     } catch (e) {
       setStatusError(e.message);
@@ -168,16 +459,32 @@ export default function App() {
     }
   };
 
-  const updateEventDoc = async (patch) => {
-    if (!db) return;
+  const updateCurrentOutingDoc = async (patch) => {
+    if (!db || !currentOuting?.id) return;
     setHostBusy(true);
     setStatusError("");
     try {
+      const nextPatch = { ...patch };
+      let nextSlug = null;
+
+      if (
+        typeof patch.title === "string" &&
+        patch.title.trim() &&
+        patch.title.trim() !== currentOuting.title
+      ) {
+        nextSlug = makeUniqueSlug(patch.title.trim(), allOutings, currentOuting.id);
+        nextPatch.slug = nextSlug;
+      }
+
       await setDoc(
-        doc(db, "events", EVENT_ID),
-        { ...patch, updatedAt: serverTimestamp() },
+        doc(db, "events", currentOuting.id),
+        { ...nextPatch, updatedAt: serverTimestamp() },
         { merge: true }
       );
+
+      if (nextSlug) {
+        navigate(`/${nextSlug}`, true);
+      }
     } catch (e) {
       setStatusError(e.message);
     } finally {
@@ -185,12 +492,25 @@ export default function App() {
     }
   };
 
-  const handleArchiveOuting = async () => {
-    if (!db) return;
+  const handleSelectOutingTheme = async (themeId) => {
+    if (!db || !currentOuting?.id) return;
+    applyThemeToDocument(themeId);
+    try {
+      await setDoc(
+        doc(db, "events", currentOuting.id),
+        { themeId, updatedAt: serverTimestamp() },
+        { merge: true }
+      );
+    } catch (e) {
+      setStatusError(e.message);
+    }
+  };
+
+  const handleArchiveCurrentOuting = async () => {
+    if (!db || !currentOuting?.id) return;
     setHostBusy(true);
     setStatusError("");
     try {
-      const archiveId = genId();
       const snapshotRsvps = rsvps.map((r) => ({
         name: r.name || "",
         status: r.status || "yes",
@@ -199,40 +519,22 @@ export default function App() {
         note: r.note || "",
       }));
 
-      await setDoc(doc(db, "events", EVENT_ID, "history", archiveId), {
-        title: event.title || "Untitled Outing",
-        dateRangeStart: event.dateRangeStart || "",
-        dateRangeEnd: event.dateRangeEnd || "",
-        finalDate: schedule.activeDate || "",
-        finalTimeSlot: schedule.includeTime ? schedule.activeSlot || "" : "",
-        imageUrl: event.imageUrl || "",
-        actualDate: "",
-        outingNote: "",
-        counts: schedule.counts,
-        rsvps: snapshotRsvps,
-        archivedAt: serverTimestamp(),
-      });
-
-      await Promise.all(
-        rsvps.map((r) => deleteDoc(doc(db, "events", EVENT_ID, "rsvps", r.id)))
-      );
-
       await setDoc(
-        doc(db, "events", EVENT_ID),
+        doc(db, "events", currentOuting.id),
         {
+          isArchived: true,
           isActive: false,
-          title: "",
-          imageUrl: "",
-          lockedDate: null,
-          lockedTimeSlot: null,
-          conflictResolvedAt: null,
+          finalDate: schedule.activeDate || "",
+          finalTimeSlot: schedule.includeTime ? schedule.activeSlot || "" : "",
+          archivedCounts: schedule.counts,
+          archivedRsvps: snapshotRsvps,
+          archivedAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
         },
         { merge: true }
       );
 
-      setEditingId(null);
-      setShowNewOutingForm(false);
+      navigate("/", true);
     } catch (e) {
       setStatusError(e.message);
     } finally {
@@ -240,48 +542,38 @@ export default function App() {
     }
   };
 
-  const handleCreateNewOuting = async (e) => {
-    e.preventDefault();
+  const handleRestoreOuting = async (outingId) => {
     if (!db) return;
-    const safeEnd = newEnd && newStart && newEnd < newStart ? newStart : newEnd;
     setHostBusy(true);
     setStatusError("");
     try {
       await setDoc(
-        doc(db, "events", EVENT_ID),
+        doc(db, "events", outingId),
         {
+          isArchived: false,
           isActive: true,
-          title: newTitle.trim() || "New Outing",
-          dateRangeStart: newStart,
-          dateRangeEnd: safeEnd,
-          defaultDate: newStart,
-          includeTime: newIncludeTime,
-          defaultTimeSlot: newDefaultSlot,
-          imageUrl: "",
-          lockedDate: null,
-          lockedTimeSlot: null,
-          conflictResolvedAt: null,
           updatedAt: serverTimestamp(),
         },
         { merge: true }
       );
-      setNewTitle("");
-      setShowNewOutingForm(false);
-      setEditingId(null);
-    } catch (err) {
-      setStatusError(err.message);
+    } catch (e) {
+      setStatusError(e.message);
     } finally {
       setHostBusy(false);
     }
   };
 
-  const handleUpdateHistoryRecord = async (historyId, { actualDate, outingNote }) => {
-    if (!db) return false;
+  const handleUpdateArchiveRecord = async (item, { actualDate, outingNote }) => {
+    if (!db || !item) return false;
     setHostBusy(true);
     setStatusError("");
     try {
+      const ref =
+        item.source === "legacy"
+          ? doc(db, "events", EVENT_ID, "history", item.id)
+          : doc(db, "events", item.id);
       await setDoc(
-        doc(db, "events", EVENT_ID, "history", historyId),
+        ref,
         { actualDate, outingNote, recordUpdatedAt: serverTimestamp() },
         { merge: true }
       );
@@ -293,13 +585,13 @@ export default function App() {
       setHostBusy(false);
     }
   };
-// === [APP BLOCK 3: DATABASE ACTIONS] END ===
+// === [APP BLOCK 4: DATABASE ACTIONS] END ===
 
-// === [APP BLOCK 4: EMPTY OUTING VIEW] START ===
+// === [APP BLOCK 5: ROUTE RENDERING] START ===
   if (!isFirebaseConfigured) {
     return (
       <main className="app-shell">
-        <section className="card conflict-banner">
+        <section className="card connection-banner">
           <h2>Firebase Environment Variables Missing</h2>
           <p>Add the 6 VITE_FIREBASE_* keys to .env or Vercel.</p>
         </section>
@@ -307,146 +599,119 @@ export default function App() {
     );
   }
 
-  if (!isActive) {
+  // /host route
+  if (pathname === "/host") {
+    if (!hostSession) {
+      return <HostLogin onLoginSuccess={handleLoginSuccess} />;
+    }
+    return (
+      <GalleryHome
+        activeOutings={activeGalleryOutings}
+        archivedOutings={archivedGalleryOutings}
+        hostSession={hostSession}
+        galleryTab={galleryTab}
+        viewingFriendId={viewingFriendId}
+        nicknames={makerNicknames}
+        makerStats={makerStats}
+        busy={hostBusy}
+        onChangeTab={handleChangeTab}
+        onSelectFriend={handleSelectFriend}
+        onSaveNickname={handleSaveNickname}
+        onOpenOuting={(slug) => navigate(`/${slug}`)}
+        onCreateOuting={handleCreateOuting}
+        onUpdateArchiveRecord={handleUpdateArchiveRecord}
+        onRestoreOuting={handleRestoreOuting}
+        onLogout={handleLogout}
+      />
+    );
+  }
+
+  // Homepage Gallery (/)
+  if (pathname === "/") {
+    return (
+      <GalleryHome
+        activeOutings={activeGalleryOutings}
+        archivedOutings={archivedGalleryOutings}
+        hostSession={hostSession}
+        galleryTab={galleryTab}
+        viewingFriendId={viewingFriendId}
+        nicknames={makerNicknames}
+        makerStats={makerStats}
+        busy={hostBusy}
+        onChangeTab={handleChangeTab}
+        onSelectFriend={handleSelectFriend}
+        onSaveNickname={handleSaveNickname}
+        onOpenOuting={(slug) => navigate(`/${slug}`)}
+        onCreateOuting={handleCreateOuting}
+        onUpdateArchiveRecord={handleUpdateArchiveRecord}
+        onRestoreOuting={handleRestoreOuting}
+        onLogout={handleLogout}
+      />
+    );
+  }
+
+  // Individual Outing Page (/<slug>)
+  if (!outingsLoaded) {
     return (
       <main className="app-shell app-shell-empty">
-        {statusError && (
-          <div className="card connection-banner">
-            <strong>Connection Notice:</strong> {statusError}
-          </div>
-        )}
-
         <section className="card empty-outing-card">
-          <h1 className="empty-outing-title">There are no outings at the moment.</h1>
-          <p className="hint">
-            {isHost
-              ? "The previous outing is saved in your archive below."
-              : "Check back later when the next outing is posted!"}
-          </p>
-
-          {isHost && !showNewOutingForm && (
-            <button
-              type="button"
-              className="btn btn-primary btn-lg"
-              onClick={() => {
-                const def = getDefaultRange();
-                setNewStart(def.dateRangeStart);
-                setNewEnd(def.dateRangeEnd);
-                setShowNewOutingForm(true);
-              }}
-            >
-              + Make New Outing
-            </button>
-          )}
-
-          {isHost && showNewOutingForm && (
-            <form className="host-form new-outing-form" onSubmit={handleCreateNewOuting}>
-              <div className="field">
-                <label htmlFor="create-title">Outing Title</label>
-                <input
-                  id="create-title"
-                  type="text"
-                  placeholder="e.g., KCT, Dinner Run, Movie Night"
-                  value={newTitle}
-                  onChange={(e) => setNewTitle(e.target.value)}
-                  maxLength={60}
-                  required
-                />
-              </div>
-
-              <div className="host-row">
-                <div className="field">
-                  <label htmlFor="create-start">Start Date</label>
-                  <input
-                    id="create-start"
-                    type="date"
-                    value={newStart}
-                    onChange={(e) => setNewStart(e.target.value)}
-                    required
-                  />
-                </div>
-                <div className="field">
-                  <label htmlFor="create-end">End Date</label>
-                  <input
-                    id="create-end"
-                    type="date"
-                    min={newStart || undefined}
-                    value={newEnd}
-                    onChange={(e) => setNewEnd(e.target.value)}
-                    required
-                  />
-                </div>
-              </div>
-
-              <div className="toggle-row">
-                <div>
-                  <div className="toggle-title">Include Time Slots</div>
-                  <div className="hint">Turn off if you only need dates</div>
-                </div>
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={newIncludeTime}
-                  onClick={() => setNewIncludeTime((v) => !v)}
-                  className={`switch ${newIncludeTime ? "switch-on" : ""}`}
-                >
-                  <span className="switch-knob" />
-                </button>
-              </div>
-
-              {newIncludeTime && (
-                <div className="field">
-                  <label htmlFor="create-slot">Default Time Slot</label>
-                  <select
-                    id="create-slot"
-                    value={newDefaultSlot}
-                    onChange={(e) => setNewDefaultSlot(e.target.value)}
-                  >
-                    {TIME_SLOTS.map((s) => (
-                      <option key={s} value={s}>
-                        {formatSlotLabel(s)}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              )}
-
-              <div className="host-actions">
-                <button type="submit" className="btn btn-primary" disabled={hostBusy}>
-                  Create Outing
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-ghost"
-                  onClick={() => setShowNewOutingForm(false)}
-                >
-                  Cancel
-                </button>
-              </div>
-            </form>
-          )}
+          <p className="hint">Loading outing...</p>
         </section>
-
-        {isHost && (
-          <HostPanel
-            event={event}
-            schedule={schedule}
-            history={history}
-            isActive={false}
-            busy={hostBusy}
-            onSaveSettings={updateEventDoc}
-            onUnlockSchedule={() =>
-              updateEventDoc({ lockedDate: null, lockedTimeSlot: null })
-            }
-            onUpdateHistoryRecord={handleUpdateHistoryRecord}
-          />
-        )}
       </main>
     );
   }
-// === [APP BLOCK 4: EMPTY OUTING VIEW] END ===
 
-// === [APP BLOCK 5: MAIN PAGE LAYOUT] START ===
+  if (!currentOuting) {
+    return (
+      <main className="app-shell app-shell-empty">
+        <section className="card empty-outing-card">
+          <h1 className="empty-outing-title">Outing not found.</h1>
+          <p className="hint">Double-check the link you were sent.</p>
+          {hostSession && (
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => navigate("/")}
+            >
+              &larr; Back to {backToGalleryLabel}
+            </button>
+          )}
+        </section>
+      </main>
+    );
+  }
+
+  const isCurrentArchived =
+    currentOuting.isArchived === true || currentOuting.isActive === false;
+
+  if (isCurrentArchived) {
+    return (
+      <main className="app-shell app-shell-empty">
+        <section className="card empty-outing-card">
+          <h1 className="empty-outing-title">
+            {currentOuting.title || "This outing"} has been archived.
+          </h1>
+          <p className="hint">
+            {canHostCurrentOuting
+              ? "You can view its full record inside the Archive Folder."
+              : "This outing is no longer open for responses."}
+          </p>
+          {canHostCurrentOuting && (
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => navigate("/")}
+            >
+              &larr; Back to {backToGalleryLabel}
+            </button>
+          )}
+        </section>
+      </main>
+    );
+  }
+
+  const currentSlug = getOutingSlug(currentOuting);
+
   return (
     <main className="app-shell">
       <div className="col-left">
@@ -456,15 +721,17 @@ export default function App() {
           </div>
         )}
         <SummaryCard
-          event={event}
+          event={currentOuting}
           schedule={schedule}
-          isHost={isHost}
+          isHost={canHostCurrentOuting}
           busy={hostBusy}
           copied={copied}
-          onArchiveOuting={handleArchiveOuting}
+          onGoHome={canHostCurrentOuting ? () => navigate("/") : null}
+          goHomeLabel={backToGalleryLabel}
+          onArchiveOuting={handleArchiveCurrentOuting}
           onCopyLink={async () => {
             try {
-              const guestUrl = `${window.location.origin}${window.location.pathname}`;
+              const guestUrl = `${window.location.origin}/${currentSlug}`;
               await navigator.clipboard.writeText(guestUrl);
               setCopied(true);
               setTimeout(() => setCopied(false), 2000);
@@ -473,13 +740,13 @@ export default function App() {
         />
         <ConflictBanner
           schedule={schedule}
-          isHost={isHost}
+          isHost={canHostCurrentOuting}
           busy={hostBusy}
           onResolveConflict={() =>
-            updateEventDoc({ conflictResolvedAt: serverTimestamp() })
+            updateCurrentOutingDoc({ conflictResolvedAt: serverTimestamp() })
           }
           onLockCurrent={(lockedDate, lockedTimeSlot) =>
-            updateEventDoc({
+            updateCurrentOutingDoc({
               lockedDate,
               lockedTimeSlot,
               conflictResolvedAt: serverTimestamp(),
@@ -489,38 +756,36 @@ export default function App() {
         <GuestTable
           rsvps={rsvps}
           schedule={schedule}
-          isHost={isHost}
+          isHost={canHostCurrentOuting}
           busy={hostBusy}
           editingId={editingId}
           onEditGuest={(g) => setEditingId(g.id)}
           onDeleteGuest={handleDeleteGuest}
         />
-        {isHost && (
+        {canHostCurrentOuting && (
           <HostPanel
-            event={event}
+            event={currentOuting}
             schedule={schedule}
-            history={history}
-            isActive={true}
             busy={hostBusy}
-            onSaveSettings={updateEventDoc}
+            onSaveSettings={updateCurrentOutingDoc}
+            onSelectTheme={handleSelectOutingTheme}
             onUnlockSchedule={() =>
-              updateEventDoc({ lockedDate: null, lockedTimeSlot: null })
+              updateCurrentOutingDoc({ lockedDate: null, lockedTimeSlot: null })
             }
-            onUpdateHistoryRecord={handleUpdateHistoryRecord}
           />
         )}
         <PhotoCard
-          imageUrl={event.imageUrl || ""}
-          isHost={isHost}
+          imageUrl={currentOuting.imageUrl || ""}
+          isHost={canHostCurrentOuting}
           busy={hostBusy}
-          onSaveImage={(imageUrl) => updateEventDoc({ imageUrl })}
-          onRemoveImage={() => updateEventDoc({ imageUrl: "" })}
+          onSaveImage={(imageUrl) => updateCurrentOutingDoc({ imageUrl })}
+          onRemoveImage={() => updateCurrentOutingDoc({ imageUrl: "" })}
         />
-        {!isHost && <InstructionsCard />}
+        {!canHostCurrentOuting && <InstructionsCard />}
       </div>
       <div className="col-right">
         <RsvpForm
-          event={event}
+          event={currentOuting}
           schedule={schedule}
           editingRsvp={editingRsvp}
           onClearEditing={() => setEditingId(null)}
@@ -531,4 +796,4 @@ export default function App() {
     </main>
   );
 }
-// === [APP BLOCK 5: MAIN PAGE LAYOUT] END ===
+// === [APP BLOCK 5: ROUTE RENDERING] END ===
